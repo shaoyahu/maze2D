@@ -1,46 +1,42 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { MazeCanvas } from './render/MazeCanvas'
+import { createRng } from './game/rng'
+import { generateDfs } from './game/generators/dfs'
+import type { Maze } from './game/types'
 
 /**
- * Phase 0 scaffold.
- *
- * Mounts a single <canvas> that fills the viewport and paints a dark
- * background. The actual maze rendering / input / game loop arrive in
- * later phases.
+ * Top-level shell. Picks a random DFS maze on first mount and feeds
+ * it to <MazeCanvas>. Phase 4 wires up the game loop + player; this
+ * is intentionally minimal so the render layer can be verified
+ * visually in isolation.
  */
 function App() {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const [maze, setMaze] = useState<Maze | null>(() =>
+    generateDfs(30, 30, Math.floor(Math.random() * 0xffffffff), createRng(Math.floor(Math.random() * 0xffffffff))),
+  )
+  const canvasRef = useRef<{ redraw: () => void } | null>(null)
 
+  // Force a redraw whenever the maze reference changes.
   useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
+    canvasRef.current?.redraw()
+  }, [maze])
 
-    const paint = () => {
-      const dpr = window.devicePixelRatio || 1
-      const rect = canvas.getBoundingClientRect()
-      const targetW = Math.max(1, Math.floor(rect.width * dpr))
-      const targetH = Math.max(1, Math.floor(rect.height * dpr))
-      if (canvas.width !== targetW) canvas.width = targetW
-      if (canvas.height !== targetH) canvas.height = targetH
-
-      // Reset transform then re-apply DPR scale.
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      const styles = getComputedStyle(document.documentElement)
-      const bg = styles.getPropertyValue('--bg').trim() || '#16171d'
-      ctx.fillStyle = bg
-      ctx.fillRect(0, 0, rect.width, rect.height)
+  // Dev affordance: press "R" to regenerate the maze. Phase 6 will
+  // replace this with a proper algorithm picker in the HUD.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'r' || e.key === 'R') {
+        const seed = Math.floor(Math.random() * 0xffffffff)
+        setMaze(generateDfs(30, 30, seed, createRng(seed)))
+      }
     }
-
-    paint()
-    const ro = new ResizeObserver(paint)
-    ro.observe(canvas)
-    return () => ro.disconnect()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
   }, [])
 
   return (
     <div className="app-root">
-      <canvas ref={canvasRef} className="game-canvas" aria-label="Maze game canvas" />
+      <MazeCanvas ref={canvasRef as never} maze={maze} />
     </div>
   )
 }
