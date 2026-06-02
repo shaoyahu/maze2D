@@ -1,0 +1,84 @@
+/* Modern minimalist theme tokens. Light + dark via prefers-color-scheme. */
+:root {
+  --bg: #16171d;
+  --text: #9ca3af;
+  --text-h: #f3f4f6;
+  --maze-floor: #1f2028;
+  --maze-wall: #f3f4f6;
+  --player: #aa3bff;
+  --goal: #47bfff;
+  --joystick-base: rgba(255, 255, 255, 0.08);
+  --joystick-nub: rgba(255, 255, 255, 0.4);
+  --accent: #aa3bff;
+
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.4;
+  color-scheme: light dark;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #f4f3ec;
+    --text: #6b6375;
+    --text-h: #08060d;
+    --maze-floor: #ffffff;
+    --maze-wall: #1f2028;
+    --player: #7e14ff;
+    --goal: #0084cc;
+    --joystick-base: rgba(0, 0, 0, 0.08);
+    --joystick-nub: rgba(0, 0, 0, 0.4);
+    --accent: #7e14ff;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.app-root {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.game-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--bg);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-canvas {
+    transition: none;
+  }
+}
