@@ -1,0 +1,55 @@
+/*
+ * Virtual joystick styling.
+ *
+ * The base is a fixed-size circle anchored at the bottom-left of
+ * the canvas area. The knob is a smaller circle absolutely
+ * positioned at the center; the input source translates it via
+ * inline `style.transform`, so we deliberately do NOT animate the
+ * transform with a transition (which would lag behind the finger).
+ *
+ * `position: fixed` so the joystick sits over the canvas without
+ * participating in the App's flex layout (which would shift the
+ * centered canvas off-center).
+ */
+.joystick {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left, 16px));
+  bottom: max(16px, env(safe-area-inset-bottom, 16px));
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: var(--joystick-base, rgba(255, 255, 255, 0.08));
+  border: 1px solid var(--joystick-border, rgba(255, 255, 255, 0.15));
+  touch-action: none; /* let pointer events through unaltered */
+  user-select: none;
+  -webkit-user-select: none;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  z-index: 10;
+}
+
+.joystick-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border-radius: 50%;
+  background: var(--joystick-knob, rgba(255, 255, 255, 0.35));
+  border: 1px solid var(--joystick-knob-border, rgba(255, 255, 255, 0.5));
+  pointer-events: none; /* the base owns the touch surface */
+  will-change: transform;
+}
+
+/* Light theme override. The default light theme is defined in
+ * index.css; this only kicks in if the user has explicitly set
+ * the data-theme attribute. */
+:root[data-theme='light'] .joystick {
+  background: var(--joystick-base, rgba(0, 0, 0, 0.06));
+  border-color: var(--joystick-border, rgba(0, 0, 0, 0.15));
+}
+
+:root[data-theme='light'] .joystick-knob {
+  background: var(--joystick-knob, rgba(0, 0, 0, 0.25));
+  border-color: var(--joystick-knob-border, rgba(0, 0, 0, 0.35));
+}
