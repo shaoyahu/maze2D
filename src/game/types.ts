@@ -80,7 +80,7 @@ export interface Player {
   cell: Cell
   visualX: number
   visualY: number
-  tween: { from: Cell; to: Cell; t: number; speed: number } | null
+  tween: { from: Cell; to: Cell; t: number; duration: number } | null
   facing: Direction
 }
 
