@@ -1,0 +1,107 @@
+/*
+ * Top-of-screen HUD. `position: fixed` so it floats above the
+ * canvas without disturbing its flex centering. The HUD's z-index
+ * is higher than the joystick's so the dropdown menus overlap it
+ * correctly when opened.
+ *
+ * Theme variables come from index.css so light / dark both work
+ * without overrides here.
+ */
+.hud {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top, 8px));
+  left: max(8px, env(safe-area-inset-left, 8px));
+  right: max(8px, env(safe-area-inset-right, 8px));
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  background: var(--hud-bg, rgba(0, 0, 0, 0.35));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 12px;
+  border: 1px solid var(--hud-border, rgba(255, 255, 255, 0.1));
+  color: var(--text);
+  font-size: 14px;
+  pointer-events: auto;
+}
+
+.hud-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.hud-group-end {
+  justify-content: flex-end;
+}
+
+.hud-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hud-field-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-h);
+  opacity: 0.7;
+}
+
+.hud-select,
+.hud-btn {
+  background: var(--hud-input-bg, rgba(255, 255, 255, 0.06));
+  color: var(--text-h);
+  border: 1px solid var(--hud-input-border, rgba(255, 255, 255, 0.15));
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 13px;
+  font-family: inherit;
+}
+
+.hud-btn {
+  cursor: pointer;
+  padding: 6px 12px;
+  transition: background 80ms ease;
+}
+
+.hud-btn:hover {
+  background: var(--hud-btn-bg-hover, rgba(255, 255, 255, 0.12));
+}
+
+.hud-btn:focus-visible,
+.hud-select:focus-visible {
+  outline: 2px solid var(--accent, #aa3bff);
+  outline-offset: 1px;
+}
+
+.hud-theme {
+  min-width: 32px;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.hud-moves {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-h);
+  min-width: 6ch;
+  text-align: right;
+  font-size: 13px;
+}
+
+/* Smaller screens — stack the algorithm/size pair and the
+ * button group, shrink the field labels. */
+@media (max-width: 480px) {
+  .hud {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 6px 8px;
+  }
+  .hud-field-label {
+    display: none;
+  }
+}

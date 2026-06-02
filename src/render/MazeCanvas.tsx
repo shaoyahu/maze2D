@@ -25,11 +25,17 @@ import {
 import type { Maze } from '../game/types'
 import { type Area, type MazeLayout, computeMazeLayout } from './mazeRenderer'
 import { type WallCache, blitWallCache, buildWallCache } from './wallCache'
-import { readTheme, type Theme } from './theme'
+import { type Theme } from './theme'
 
 export interface MazeCanvasProps {
   /** The maze to render. `null` paints only the background. */
   maze: Maze | null
+  /**
+   * The active theme. Passed as a prop (rather than read
+   * internally) so the cache rebuilds when the user toggles
+   * themes — the cached wall bitmap embeds the wall color.
+   */
+  theme: Theme
 }
 
 export interface MazeCanvasHandle {
@@ -46,14 +52,18 @@ export interface MazeCanvasHandle {
 }
 
 export const MazeCanvas = forwardRef<MazeCanvasHandle, MazeCanvasProps>(function MazeCanvas(
-  { maze },
+  { maze, theme },
   ref,
 ) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const cacheRef = useRef<WallCache | null>(null)
   const layoutRef = useRef<MazeLayout | null>(null)
   const dprRef = useRef<number>(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1)
-  const themeRef = useRef<Theme>(readTheme())
+  const themeRef = useRef<Theme>(theme)
+  // Keep the ref in sync with the prop. The game loop reads
+  // through `themeRef.current` for the fallback background color
+  // when there is no cache yet.
+  themeRef.current = theme
 
   // CSS-pixel size of the canvas element, tracked in state so the
   // cache + layout rebuild when the window resizes.
@@ -92,7 +102,9 @@ export const MazeCanvas = forwardRef<MazeCanvasHandle, MazeCanvasProps>(function
     if (canvas.height !== targetH) canvas.height = targetH
   }, [size.width, size.height])
 
-  // Rebuild the wall cache whenever the maze, layout, or DPR changes.
+  // Rebuild the wall cache whenever the maze, layout, DPR, or
+  // theme changes. The cache embeds wall colors, so a theme
+  // switch is a re-render.
   useEffect(() => {
     if (!maze || size.width <= 0 || size.height <= 0) {
       cacheRef.current = null
@@ -101,8 +113,8 @@ export const MazeCanvas = forwardRef<MazeCanvasHandle, MazeCanvasProps>(function
     }
     const layout = computeMazeLayout(maze, size)
     layoutRef.current = layout
-    cacheRef.current = buildWallCache(maze, layout, dprRef.current, themeRef.current)
-  }, [maze, size])
+    cacheRef.current = buildWallCache(maze, layout, dprRef.current, theme)
+  }, [maze, size, theme])
 
   const redraw = useCallback(
     (overlay?: (ctx: CanvasRenderingContext2D, layout: MazeLayout) => void) => {
@@ -140,11 +152,11 @@ export const MazeCanvas = forwardRef<MazeCanvasHandle, MazeCanvasProps>(function
   )
 
   // Repaint whenever the inputs that feed the cache change, so the
-  // first frame after mount / resize / maze switch is correct
-  // without needing the game loop to call us.
+  // first frame after mount / resize / maze switch / theme change
+  // is correct without needing the game loop to call us.
   useEffect(() => {
     redraw()
-  }, [redraw, maze, size])
+  }, [redraw, maze, size, theme])
 
   return <canvas ref={canvasRef} className="game-canvas" aria-label="Maze game canvas" />
 })

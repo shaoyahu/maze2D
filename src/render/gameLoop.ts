@@ -35,7 +35,6 @@ export function startGameLoop(opts: GameLoopOptions): GameLoop {
   let raf = 0
   let last = 0
   let running = true
-  const theme = readTheme()
 
   const tick = (now: number) => {
     if (!running) return
@@ -53,6 +52,11 @@ export function startGameLoop(opts: GameLoopOptions): GameLoop {
     if (canvas) {
       const layout = canvas.getLayout()
       if (layout) {
+        // Re-read the theme on every frame so the player
+        // overlay picks up theme changes without restarting
+        // the loop. The cost is a few `getComputedStyle`
+        // calls — negligible next to canvas work.
+        const theme = readTheme()
         canvas.redraw((ctx) => {
           drawPlayer(ctx, layout, getGame().player, theme)
         })
