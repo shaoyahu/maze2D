@@ -37,25 +37,56 @@ function makeStorage(initial: Record<string, string> = {}): Storage {
 describe('isValidSettings', () => {
   it('accepts a valid settings object', () => {
     expect(
-      isValidSettings({ algorithm: 'dfs', theme: 'auto', gridSize: 'medium' }),
+      isValidSettings({
+        algorithm: 'dfs',
+        theme: 'auto',
+        gridSize: 'medium',
+        level: 'procedural',
+      }),
     ).toBe(true)
   })
 
   it('rejects an unknown algorithm', () => {
     expect(
-      isValidSettings({ algorithm: 'magic', theme: 'auto', gridSize: 'medium' }),
+      isValidSettings({
+        algorithm: 'magic',
+        theme: 'auto',
+        gridSize: 'medium',
+        level: 'procedural',
+      }),
     ).toBe(false)
   })
 
   it('rejects an unknown theme', () => {
     expect(
-      isValidSettings({ algorithm: 'dfs', theme: 'pink', gridSize: 'medium' }),
+      isValidSettings({
+        algorithm: 'dfs',
+        theme: 'pink',
+        gridSize: 'medium',
+        level: 'procedural',
+      }),
     ).toBe(false)
   })
 
   it('rejects an unknown grid size', () => {
     expect(
-      isValidSettings({ algorithm: 'dfs', theme: 'auto', gridSize: 'huge' }),
+      isValidSettings({
+        algorithm: 'dfs',
+        theme: 'auto',
+        gridSize: 'huge',
+        level: 'procedural',
+      }),
+    ).toBe(false)
+  })
+
+  it('rejects an unknown level', () => {
+    expect(
+      isValidSettings({
+        algorithm: 'dfs',
+        theme: 'auto',
+        gridSize: 'medium',
+        level: 'level-99',
+      }),
     ).toBe(false)
   })
 
@@ -66,7 +97,9 @@ describe('isValidSettings', () => {
   })
 
   it('rejects objects missing a field', () => {
-    expect(isValidSettings({ algorithm: 'dfs', theme: 'auto' })).toBe(false)
+    expect(
+      isValidSettings({ algorithm: 'dfs', theme: 'auto', gridSize: 'medium' }),
+    ).toBe(false)
   })
 })
 
@@ -85,6 +118,7 @@ describe('loadSettings', () => {
       algorithm: 'wilson',
       theme: 'dark',
       gridSize: 'large',
+      level: 'endless',
     }
     saveSettings(written, s)
     expect(loadSettings(s)).toEqual(written)
@@ -106,6 +140,7 @@ describe('loadSettings', () => {
         algorithm: 'prim',
         theme: 'light',
         gridSize: 'small',
+        level: 'level-2',
         extra: 'whatever',
       }),
     })
@@ -113,6 +148,7 @@ describe('loadSettings', () => {
       algorithm: 'prim',
       theme: 'light',
       gridSize: 'small',
+      level: 'level-2',
     })
   })
 })
@@ -121,11 +157,16 @@ describe('saveSettings', () => {
   it('writes JSON to the storage key', () => {
     const s = makeStorage()
     saveSettings(
-      { algorithm: 'kruskal', theme: 'auto', gridSize: 'small' },
+      { algorithm: 'kruskal', theme: 'auto', gridSize: 'small', level: 'procedural' },
       s,
     )
     expect(s.getItem(STORAGE_KEY)).toBe(
-      JSON.stringify({ algorithm: 'kruskal', theme: 'auto', gridSize: 'small' }),
+      JSON.stringify({
+        algorithm: 'kruskal',
+        theme: 'auto',
+        gridSize: 'small',
+        level: 'procedural',
+      }),
     )
   })
 

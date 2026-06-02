@@ -1,15 +1,22 @@
 /**
- * The top-of-screen HUD: algorithm picker, size picker, move
- * counter, "Reset" / "New maze" buttons, and a theme toggle.
+ * The top-of-screen HUD: level picker, algorithm picker, size
+ * picker, move counter, "Reset" / "New maze" buttons, and a
+ * theme toggle.
  *
  * The HUD is purely a view over `useSettings` + the props it's
  * given (`onNewMaze`, `onReset`, `moves`). It does not own any
  * state of its own — the settings store is the single source of
- * truth for algorithm/theme/gridSize.
+ * truth for algorithm/theme/gridSize/level.
+ *
+ * Algorithm + size are only meaningful in `procedural` mode, so
+ * they collapse out for any other level — keeps the toolbar from
+ * getting noisy on a hand-designed or endless run.
  */
 import { useSettings, GRID_SIZES } from '../app/store/settingsStore'
 import { ALGO_LABELS, GENERATORS } from '../game/registry'
+import { LEVELS } from '../game/levels'
 import type { AlgoId } from '../game/types'
+import type { LevelId } from '../game/levels'
 import type { GridSizeId, Theme } from '../app/store/settings'
 import './Hud.css'
 
@@ -44,43 +51,66 @@ export function Hud({ onNewMaze, onReset, moves }: HudProps) {
   const algorithm = useSettings((s) => s.algorithm)
   const theme = useSettings((s) => s.theme)
   const gridSize = useSettings((s) => s.gridSize)
+  const level = useSettings((s) => s.level)
   const setAlgorithm = useSettings((s) => s.setAlgorithm)
   const setTheme = useSettings((s) => s.setTheme)
   const setGridSize = useSettings((s) => s.setGridSize)
+  const setLevel = useSettings((s) => s.setLevel)
+
+  const showProceduralControls = level === 'procedural'
 
   return (
     <div className="hud" role="toolbar" aria-label="Maze controls">
       <div className="hud-group">
         <label className="hud-field">
-          <span className="hud-field-label">Algorithm</span>
+          <span className="hud-field-label">Level</span>
           <select
             className="hud-select"
-            value={algorithm}
-            onChange={(e) => setAlgorithm(e.target.value as AlgoId)}
-            aria-label="Generation algorithm"
+            value={level}
+            onChange={(e) => setLevel(e.target.value as LevelId)}
+            aria-label="Level"
           >
-            {(Object.keys(GENERATORS) as AlgoId[]).map((id) => (
-              <option key={id} value={id}>
-                {ALGO_LABELS[id]}
+            {LEVELS.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.name}
               </option>
             ))}
           </select>
         </label>
-        <label className="hud-field">
-          <span className="hud-field-label">Size</span>
-          <select
-            className="hud-select"
-            value={gridSize}
-            onChange={(e) => setGridSize(e.target.value as GridSizeId)}
-            aria-label="Grid size"
-          >
-            {(Object.keys(GRID_SIZES) as GridSizeId[]).map((g) => (
-              <option key={g} value={g}>
-                {`${GRID_SIZES[g]} × ${GRID_SIZES[g]}`}
-              </option>
-            ))}
-          </select>
-        </label>
+        {showProceduralControls && (
+          <>
+            <label className="hud-field">
+              <span className="hud-field-label">Algorithm</span>
+              <select
+                className="hud-select"
+                value={algorithm}
+                onChange={(e) => setAlgorithm(e.target.value as AlgoId)}
+                aria-label="Generation algorithm"
+              >
+                {(Object.keys(GENERATORS) as AlgoId[]).map((id) => (
+                  <option key={id} value={id}>
+                    {ALGO_LABELS[id]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="hud-field">
+              <span className="hud-field-label">Size</span>
+              <select
+                className="hud-select"
+                value={gridSize}
+                onChange={(e) => setGridSize(e.target.value as GridSizeId)}
+                aria-label="Grid size"
+              >
+                {(Object.keys(GRID_SIZES) as GridSizeId[]).map((g) => (
+                  <option key={g} value={g}>
+                    {`${GRID_SIZES[g]} × ${GRID_SIZES[g]}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </>
+        )}
       </div>
       <div className="hud-group hud-group-end">
         <span className="hud-moves" aria-live="polite">

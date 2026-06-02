@@ -12,6 +12,7 @@
  * exercise the load/save code in isolation.
  */
 import type { AlgoId } from '../../game/types'
+import type { LevelId } from '../../game/levels'
 
 export type Theme = 'auto' | 'light' | 'dark'
 export type GridSizeId = 'small' | 'medium' | 'large'
@@ -20,12 +21,14 @@ export interface PersistedSettings {
   algorithm: AlgoId
   theme: Theme
   gridSize: GridSizeId
+  level: LevelId
 }
 
 export const DEFAULT_SETTINGS: PersistedSettings = {
   algorithm: 'dfs',
   theme: 'auto',
   gridSize: 'medium',
+  level: 'procedural',
 }
 
 export const STORAGE_KEY = 'maze2d:settings'
@@ -33,6 +36,13 @@ export const STORAGE_KEY = 'maze2d:settings'
 const ALGO_IDS: readonly AlgoId[] = ['dfs', 'prim', 'kruskal', 'wilson']
 const THEMES: readonly Theme[] = ['auto', 'light', 'dark']
 const GRID_IDS: readonly GridSizeId[] = ['small', 'medium', 'large']
+const LEVEL_IDS: readonly LevelId[] = [
+  'procedural',
+  'endless',
+  'level-1',
+  'level-2',
+  'level-3',
+]
 
 /** Lookup from GridSizeId to actual side length. */
 export const GRID_SIZES: Readonly<Record<GridSizeId, number>> = {
@@ -54,7 +64,9 @@ export function isValidSettings(x: unknown): x is PersistedSettings {
     isString(o['theme']) &&
     (THEMES as readonly string[]).includes(o['theme'] as string) &&
     isString(o['gridSize']) &&
-    (GRID_IDS as readonly string[]).includes(o['gridSize'] as string)
+    (GRID_IDS as readonly string[]).includes(o['gridSize'] as string) &&
+    isString(o['level']) &&
+    (LEVEL_IDS as readonly string[]).includes(o['level'] as string)
   )
 }
 
@@ -72,6 +84,7 @@ export function loadSettings(storage?: Storage | null): PersistedSettings {
       algorithm: parsed.algorithm,
       theme: parsed.theme,
       gridSize: parsed.gridSize,
+      level: parsed.level,
     }
   } catch {
     // Malformed JSON or storage exception — fall back to defaults.

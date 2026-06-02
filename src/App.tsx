@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MazeCanvas, type MazeCanvasHandle } from './render/MazeCanvas'
-import { createRng } from './game/rng'
-import { GENERATORS } from './game/registry'
 import type { Maze } from './game/types'
 import { useKeyboardInput } from './input/useKeyboardInput'
 import { startGameLoop } from './render/gameLoop'
@@ -12,23 +10,29 @@ import type { InputSource } from './input/inputSource'
 import { GRID_SIZES, useSettings } from './app/store/settingsStore'
 import { readTheme } from './render/theme'
 import { Hud } from './render/Hud'
+import { buildLevelMaze } from './game/levels'
 
 /**
  * Top-level shell.
  *
- * - Generates a maze on mount and whenever the user picks a new
- *   algorithm / size (or hits "New maze", which rolls a new seed).
+ * - Builds a maze for the current level on mount and whenever the
+ *   user picks a new level / algorithm / size (or hits "New maze",
+ *   which rolls a new seed for `procedural`).
  * - Applies the theme to `<html data-theme>` and threads it
  *   through to `MazeCanvas` so the wall cache rebuilds.
  * - Aggregates keyboard + joystick into a single `InputSource`
  *   for the game loop.
  * - Subscribes to the game store for the win banner and the
  *   move count shown in the HUD.
+ * - "Next" on the win banner advances the run: `endless` bumps
+ *   the difficulty, `procedural` rolls a new seed, hand-designed
+ *   levels reset the player on the same maze.
  */
 function App() {
   const algorithm = useSettings((s) => s.algorithm)
   const gridSize = useSettings((s) => s.gridSize)
   const theme = useSettings((s) => s.theme)
+  const level = useSettings((s) => s.level)
   const moves = useGameStore((s) => s.moves)
   const status = useGameStore((s) => s.status)
 
@@ -42,15 +46,26 @@ function App() {
   // theme-agnostic.
   const activeTheme = readTheme()
 
-  // Maze is derived from (algorithm, gridSize, seed) via useMemo
-  // — we only re-generate when one of those changes, and we
-  // never call setState inside a useEffect.
+  // Endless mode difficulty — grows each win. Stays at 0 for
+  // other levels; we never use it as a knob elsewhere.
+  const [endlessDifficulty, setEndlessDifficulty] = useState(0)
+
+  // Seed for `procedural` runs. Re-rolled by the "New maze"
+  // button and the "Next" button on the win banner.
   const [seed, setSeed] = useState<number>(() => Math.floor(Math.random() * 0xffffffff))
+
+  // Maze is derived from (level, algorithm, gridSize, seed,
+  // endlessDifficulty) via useMemo — we only re-generate when
+  // one of those changes, and we never call setState inside a
+  // useEffect.
   const maze = useMemo<Maze | null>(() => {
-    const n = GRID_SIZES[gridSize]
-    const gen = GENERATORS[algorithm]
-    return gen(n, n, seed, createRng(seed))
-  }, [algorithm, gridSize, seed])
+    return buildLevelMaze(level, {
+      algorithm,
+      size: GRID_SIZES[gridSize],
+      seed,
+      difficulty: level === 'endless' ? endlessDifficulty : 0,
+    })
+  }, [level, algorithm, gridSize, seed, endlessDifficulty])
 
   // Sync maze into the game store whenever it changes.
   useEffect(() => {
@@ -94,6 +109,18 @@ function App() {
     getGame().resetPlayer()
   }, [])
 
+  const onNext = useCallback(() => {
+    if (level === 'endless') {
+      setEndlessDifficulty((d) => d + 1)
+    } else if (level === 'procedural') {
+      setSeed(Math.floor(Math.random() * 0xffffffff))
+    } else {
+      // Hand-designed level: maze is fixed, just reset the
+      // player so they can play it again.
+      getGame().resetPlayer()
+    }
+  }, [level])
+
   return (
     <div className="app-root">
       <MazeCanvas ref={canvasRef} maze={maze} theme={activeTheme} />
@@ -103,6 +130,9 @@ function App() {
         <div className="win-banner" role="status" aria-live="polite">
           <strong>You won!</strong>
           <span> {moves} move{moves === 1 ? '' : 's'}</span>
+          <button className="win-banner-btn" onClick={onNext} type="button">
+            {level === 'endless' ? 'Next level' : level === 'procedural' ? 'New maze' : 'Play again'}
+          </button>
         </div>
       )}
     </div>

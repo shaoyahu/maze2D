@@ -8,6 +8,7 @@
  */
 import { create } from 'zustand'
 import type { AlgoId } from '../../game/types'
+import type { LevelId } from '../../game/levels'
 import {
   GRID_SIZES,
   loadSettings,
@@ -20,9 +21,11 @@ export interface SettingsStore {
   algorithm: AlgoId
   theme: Theme
   gridSize: GridSizeId
+  level: LevelId
   setAlgorithm: (a: AlgoId) => void
   setTheme: (t: Theme) => void
   setGridSize: (g: GridSizeId) => void
+  setLevel: (l: LevelId) => void
 }
 
 const initial = loadSettings()
@@ -40,6 +43,10 @@ export const useSettings = create<SettingsStore>((set, get) => ({
   setGridSize: (gridSize) => {
     set({ gridSize })
     saveSettings({ ...get(), gridSize })
+  },
+  setLevel: (level) => {
+    set({ level })
+    saveSettings({ ...get(), level })
   },
 }))
 
