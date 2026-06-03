@@ -46,7 +46,10 @@ export function startGameLoop(opts: GameLoopOptions): GameLoop {
       const dir: Direction | null = opts.input.read()
       if (dir) game.attemptMove(dir)
     }
-    if (dt > 0) getGame().step(dt)
+    // Reuse the snapshot above. Store actions call `get()`
+    // internally, so passing the (now slightly stale) snapshot
+    // is safe — it just avoids a second `getState()` call.
+    if (dt > 0) game.step(dt)
 
     const canvas = opts.getCanvas()
     if (canvas) {

@@ -152,8 +152,10 @@ export function parseHandLayout(layout: readonly string[]): Maze {
     width: w,
     height: h,
     cellWalls: walls,
-    seed: 0,
-    algorithm: 'dfs' as AlgoId, // arbitrary; the maze isn't generated
+    // Not generator-produced — tag the algorithm explicitly so
+    // consumers (tests, debug overlays, future analytics) can
+    // tell hand layouts apart from generated ones.
+    algorithm: 'hand',
     start,
     goal,
   }

@@ -56,18 +56,29 @@ export interface Cell {
 export type AlgoId = 'dfs' | 'prim' | 'kruskal' | 'wilson'
 
 /**
+ * A wider tag for `Maze.algorithm`. `'hand'` marks levels whose
+ * layout comes from a hand-authored string (see `parseHandLayout`)
+ * rather than a generator in the registry. Generator-produced
+ * mazes always have one of the four `AlgoId` values.
+ */
+export type MazeAlgo = AlgoId | 'hand'
+
+/**
  * An immutable maze. `cellWalls` is a row-major Uint8Array of length
  * `width * height`; `cellWalls[y * width + x]` is the wall bits for that
  * cell. `start` and `goal` are game-specific anchors; generation
  * algorithms default to (0,0) and (w-1, h-1) but level definitions can
  * override.
+ *
+ * `seed` is only meaningful for generator-produced mazes and is
+ * therefore optional — hand-designed levels don't have one.
  */
 export interface Maze {
   readonly width: number
   readonly height: number
   readonly cellWalls: Uint8Array
-  readonly seed: number
-  readonly algorithm: AlgoId
+  readonly seed?: number
+  readonly algorithm: MazeAlgo
   readonly start: Cell
   readonly goal: Cell
 }

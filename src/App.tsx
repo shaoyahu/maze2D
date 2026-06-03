@@ -43,8 +43,15 @@ function App() {
   // Active theme object — recomputed when the user picks a
   // different mode. We read from CSS custom properties (which
   // already encode light/dark) so the rest of the code stays
-  // theme-agnostic.
-  const activeTheme = readTheme()
+  // theme-agnostic. Memoized on `theme` so theme switches
+  // propagate to the wall cache via a fresh reference, and we
+  // don't hit `getComputedStyle` on every render.
+  // `theme` is a re-run trigger, not data — `readTheme()` reads
+  // the live CSS variables on its own.
+  const activeTheme = useMemo(() => {
+    void theme
+    return readTheme()
+  }, [theme])
 
   // Endless mode difficulty — grows each win. Stays at 0 for
   // other levels; we never use it as a knob elsewhere.
