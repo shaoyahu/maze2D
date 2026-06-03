@@ -119,6 +119,15 @@ describe('stepTween', () => {
     expect(after.cell).toEqual({ x: 1, y: 0 })
   })
 
+  it('snaps immediately when duration is 0 (prefers-reduced-motion path)', () => {
+    const p = { ...spawnPlayer({ x: 0, y: 0 }), tween: startTween({ x: 0, y: 0 }, { x: 1, y: 0 }, 0) }
+    const after = stepTween(p, 0.001)
+    expect(after.tween).toBeNull()
+    expect(after.cell).toEqual({ x: 1, y: 0 })
+    expect(after.visualX).toBe(1)
+    expect(after.visualY).toBe(0)
+  })
+
   it('never returns a tween past 1.0', () => {
     fc.assert(
       fc.property(

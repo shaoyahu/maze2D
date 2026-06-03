@@ -121,6 +121,23 @@ function App() {
     }
   }, [level])
 
+  // Ref + effect: when the win banner appears, focus the "Next"
+  // button and bind Esc to the same action so keyboard users
+  // don't need to mouse over to dismiss the banner.
+  const winBtnRef = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => {
+    if (status !== 'won') return
+    winBtnRef.current?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        onNext()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [status, onNext])
+
   return (
     <div className="app-root">
       <MazeCanvas ref={canvasRef} maze={maze} theme={activeTheme} />
@@ -130,7 +147,12 @@ function App() {
         <div className="win-banner" role="status" aria-live="polite">
           <strong>You won!</strong>
           <span> {moves} move{moves === 1 ? '' : 's'}</span>
-          <button className="win-banner-btn" onClick={onNext} type="button">
+          <button
+            ref={winBtnRef}
+            className="win-banner-btn"
+            onClick={onNext}
+            type="button"
+          >
             {level === 'endless' ? 'Next level' : level === 'procedural' ? 'New maze' : 'Play again'}
           </button>
         </div>

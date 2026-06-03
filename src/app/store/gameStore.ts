@@ -19,6 +19,7 @@ import {
   startTween,
   stepTween as stepTweenKernel,
 } from '../../game/movement'
+import { prefersReducedMotion } from '../../util/a11y'
 
 export type AttemptResult = 'moved' | 'blocked' | 'won' | 'ignored'
 
@@ -66,7 +67,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
         cell: r.to,
         visualX: s.player.cell.x,
         visualY: s.player.cell.y,
-        tween: startTween(s.player.cell, r.to),
+        tween: startTween(
+          s.player.cell,
+          r.to,
+          prefersReducedMotion() ? 0 : undefined,
+        ),
         facing: dir,
       },
       moves: s.moves + 1,

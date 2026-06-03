@@ -45,9 +45,17 @@ export function attemptMove(maze: Maze, from: Cell, dir: Direction): MoveResult 
 /**
  * Start a tween from `from` to `to`. The returned object is owned
  * by the new `Player`; the caller should not mutate it.
+ *
+ * `duration` is in seconds. Pass `0` to skip the animation
+ * entirely (the player snaps to `to` on the next step); this is
+ * what `prefers-reduced-motion` users get.
  */
-export function startTween(from: Cell, to: Cell): NonNullable<Player['tween']> {
-  return { from, to, t: 0, duration: PLAYER_TWEEN_DURATION }
+export function startTween(
+  from: Cell,
+  to: Cell,
+  duration: number = PLAYER_TWEEN_DURATION,
+): NonNullable<Player['tween']> {
+  return { from, to, t: 0, duration }
 }
 
 /**
@@ -55,10 +63,23 @@ export function startTween(from: Cell, to: Cell): NonNullable<Player['tween']> {
  * completes during this step, it is cleared and `cell` snaps to
  * the destination. Returns a *new* player object; the input is
  * never mutated.
+ *
+ * A tween with `duration <= 0` is treated as already finished
+ * and snaps on the very next call — that's the
+ * `prefers-reduced-motion` path.
  */
 export function stepTween(player: Player, dt: number): Player {
   if (!player.tween) return player
   const tween = player.tween
+  if (tween.duration <= 0) {
+    return {
+      ...player,
+      cell: tween.to,
+      visualX: tween.to.x,
+      visualY: tween.to.y,
+      tween: null,
+    }
+  }
   const dtClamped = Math.max(0, Math.min(0.5, dt))
   const nextT = tween.t + dtClamped / tween.duration
   if (nextT >= 1) {

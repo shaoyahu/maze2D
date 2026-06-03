@@ -22,6 +22,7 @@
  */
 import type { InputSource } from './inputSource'
 import type { Direction } from '../game/types'
+import { tryVibrate } from '../util/haptics'
 
 export interface JoystickConfig {
   /** Magnitudes strictly below this are silent. Normalized to the
@@ -121,7 +122,15 @@ export function createJoystickInput(
     const o = computeOffset(clientX, clientY)
     dx = o.dx
     dy = o.dy
+    const prev = current
     current = joystickDirection(dx, dy, current, config)
+    // First-engage haptic: a short tap when the user first
+    // commits a direction (null -> non-null). Skipped on
+    // direction changes mid-press so the phone doesn't buzz
+    // every time you swing the stick from N to E.
+    if (prev === null && current !== null) {
+      tryVibrate(8)
+    }
     callbacks.onMove?.(dx, dy)
   }
 
