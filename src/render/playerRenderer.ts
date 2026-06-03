@@ -26,8 +26,10 @@ export function drawPlayer(
   const size = cellSize - inset * 2
   const r = Math.max(2, Math.floor(cellSize * 0.18))
 
-  // Body
-  ctx.fillStyle = theme.goal
+  // Body — uses `theme.player` (not `theme.goal`) so the player
+  // doesn't visually merge with the goal cell marker when
+  // standing on it.
+  ctx.fillStyle = theme.player
   roundedRect(ctx, cx - size / 2, cy - size / 2, size, size, r)
   ctx.fill()
 

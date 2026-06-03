@@ -16,10 +16,16 @@ export interface Theme {
   floor: string
   /** Color used to draw wall lines. */
   wall: string
-  /** Color of the start cell. */
+  /** Color of the start cell marker. */
   start: string
-  /** Color of the goal cell. */
+  /** Color of the goal cell marker. */
   goal: string
+  /**
+   * Color of the player body. Kept distinct from `goal` so the
+   * player doesn't visually merge with the goal cell marker
+   * when standing on it.
+   */
+  player: string
   /** Wall stroke width in CSS pixels (will be DPR-scaled by the caller). */
   wallStroke: number
 }
@@ -33,7 +39,8 @@ export const DARK_THEME: Theme = {
   floor: '#1f2028',
   wall: '#f3f4f6',
   start: '#47bfff',
-  goal: '#aa3bff',
+  goal: '#47bfff',
+  player: '#aa3bff',
   wallStroke: 2,
 }
 
@@ -42,7 +49,8 @@ export const LIGHT_THEME: Theme = {
   floor: '#ffffff',
   wall: '#1f2028',
   start: '#0084cc',
-  goal: '#7e14ff',
+  goal: '#0084cc',
+  player: '#7e14ff',
   wallStroke: 2,
 }
 
@@ -63,8 +71,12 @@ export function readTheme(doc: Document | null = typeof document !== 'undefined'
     bg: get('--bg', DARK_THEME.bg),
     floor: get('--maze-floor', DARK_THEME.floor),
     wall: get('--maze-wall', DARK_THEME.wall),
+    // Both start and goal cells use the `--goal` CSS var — they
+    // share the "marker" role and the player (purple) provides
+    // the visual contrast.
     start: get('--goal', DARK_THEME.start),
-    goal: get('--player', DARK_THEME.goal),
+    goal: get('--goal', DARK_THEME.goal),
+    player: get('--player', DARK_THEME.player),
     wallStroke: DARK_THEME.wallStroke,
   }
 }
