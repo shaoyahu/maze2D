@@ -65,6 +65,9 @@ export function zoomAroundPoint(
  * separately resets zoom. Kept as a function (not a constant object) so
  * callers can swap to a real center computation later (e.g. follow a
  * different anchor than the player).
+ *
+ * Parameters are accepted for the forward-compatible API shape; the
+ * current stub ignores them and always returns the origin.
  */
 export function recenterPan(
   _playerWorld: { x: number; y: number },
