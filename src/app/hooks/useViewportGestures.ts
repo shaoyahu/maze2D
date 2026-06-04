@@ -57,7 +57,9 @@ export function useViewportGestures(opts: { enabled: boolean }): ViewportGesture
   // redraw path (`MazeCanvas.redraw` calls `clampPan` on read), so this
   // handler stays free of store / layout / canvas-size knowledge (except
   // for the canvas size needed by `zoomAroundPoint` to anchor the zoom,
-  // which is sampled once on pinch-start to avoid per-move layout thrash).
+  // which is cached in `cachedRect` and refreshed on every `pointerdown`
+  // to avoid per-event layout thrash from `getBoundingClientRect()` on
+  // the 60-120Hz pointermove / wheel streams).
   useEffect(() => {
     if (!opts.enabled) return
     const canvas = canvasRef.current
@@ -68,18 +70,28 @@ export function useViewportGestures(opts: { enabled: boolean }): ViewportGesture
     // Drag state (only when 1 active pointer).
     let lastX = 0
     let lastY = 0
-    // Pinch state (only when 2 active pointers). `startCanvasSize` is
-    // sampled once on pinch start to avoid a forced layout on every 60-120Hz
-    // pointermove (`getBoundingClientRect()` is a layout-thrashing call).
-    // Trade-off: if the canvas resizes mid-pinch, the gesture keeps using
-    // the size from pinch-start until pointerup. A pinch typically lasts
-    // ~200ms, and the canvas only resizes on window resize (which does not
-    // interleave with pointermove), so this is safe in practice.
+    // Pinch state (only when 2 active pointers).
     let startDist = 0
     let startMid: { x: number; y: number } | null = null
     let startPan: { x: number; y: number } = { x: 0, y: 0 }
     let startZoom = 1
-    let startCanvasSize: { width: number; height: number } = { width: 1, height: 1 }
+
+    // Cached canvas rect. `getBoundingClientRect()` is a layout-thrashing
+    // call (forces synchronous layout), so we sample it at gesture start
+    // and refresh it on every `pointerdown` (the most reliable "something
+    // might have changed" signal we already have) — then reuse the cached
+    // value throughout the 60-120Hz pointermove / wheel streams. Trade-off:
+    // if the canvas resizes mid-gesture, the gesture keeps using the size
+    // from the last pointerdown until pointerup. A pinch / wheel burst
+    // typically lasts <500ms, and the canvas only resizes on window resize
+    // (which does not interleave with pointer events), so this is safe in
+    // practice.
+    let cachedRect: { width: number; height: number } = { width: 1, height: 1 }
+    const refreshRect = (): void => {
+      const r = canvas.getBoundingClientRect()
+      cachedRect = { width: r.width || 1, height: r.height || 1 }
+    }
+    refreshRect()  // initial sample
 
     const mid = (): { x: number; y: number; dist: number } | null => {
       if (pointers.size < 2) return null
@@ -96,6 +108,7 @@ export function useViewportGestures(opts: { enabled: boolean }): ViewportGesture
     const onDown = (e: PointerEvent): void => {
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
       try { canvas.setPointerCapture(e.pointerId) } catch { /* jsdom: not implemented */ }
+      refreshRect()
       if (pointers.size === 1) {
         lastX = e.clientX
         lastY = e.clientY
@@ -106,10 +119,6 @@ export function useViewportGestures(opts: { enabled: boolean }): ViewportGesture
         startMid = { x: m.x, y: m.y }
         startPan = { x: panRef.current.x, y: panRef.current.y }
         startZoom = zoomRef.current
-        // Sample the canvas size once per pinch — see comment on
-        // `startCanvasSize` above for the trade-off.
-        const rect = canvas.getBoundingClientRect()
-        startCanvasSize = { width: rect.width || 1, height: rect.height || 1 }
       }
       e.preventDefault()
     }
@@ -137,7 +146,7 @@ export function useViewportGestures(opts: { enabled: boolean }): ViewportGesture
           { pan: startPan, zoom: startZoom },
           startMid,
           effective,
-          startCanvasSize,
+          cachedRect,
         )
         panRef.current = result.pan
         zoomRef.current = result.zoom
@@ -168,16 +177,15 @@ export function useViewportGestures(opts: { enabled: boolean }): ViewportGesture
     }
 
     const onWheel = (e: WheelEvent): void => {
-      e.preventDefault()
+      try { e.preventDefault() } catch { /* jsdom: passive listener */ }
       const factor = Math.exp(-e.deltaY * 0.01)
       const newZoom = clampZoom(zoomRef.current * factor, MIN_ZOOM, MAX_ZOOM)
       const effective = newZoom / zoomRef.current
-      const rect = canvas.getBoundingClientRect()
       const result = zoomAroundPoint(
         { pan: { x: panRef.current.x, y: panRef.current.y }, zoom: zoomRef.current },
         { x: e.clientX, y: e.clientY },
         effective,
-        { width: rect.width || 1, height: rect.height || 1 },
+        cachedRect,
       )
       panRef.current = result.pan
       zoomRef.current = result.zoom
