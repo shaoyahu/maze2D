@@ -195,7 +195,7 @@ function App() {
         onZoomOut={() => viewport.setZoom(viewport.zoomRef.current / 1.25)}
         onRecenter={viewport.recenter}
       />
-      <DebugOverlay canvasRef={canvasRef} />
+      {import.meta.env.DEV && <DebugOverlay canvasRef={canvasRef} />}
       {status === 'won' && (
         <div className="win-banner" role="status" aria-live="polite">
           <strong>胜利！</strong>

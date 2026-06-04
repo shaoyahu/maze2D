@@ -206,6 +206,10 @@ export const MazeCanvas = forwardRef<MazeCanvasHandle, MazeCanvasProps>(function
   // `zoomRef`。`zoomRef` 是 ref,组件不会重渲染,所以用 rAF 在
   // 每帧把当前值刷到 dataset,测试里就能在按钮点击后立即读到。
   useEffect(() => {
+    // 只在 dev 跑:这个 rAF 循环只服务 Playwright E2E smoke test
+    // (`e2e/mobile-viewport.spec.ts` 读 `data-user-zoom` attribute),
+    // 生产环境没有消费者,挂上空转浪费 CPU。
+    if (!import.meta.env.DEV) return
     const canvas = canvasRef.current
     if (!canvas) return
     let raf = 0
