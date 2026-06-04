@@ -1,32 +1,31 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { MazeCanvas, type MazeCanvasHandle } from './render/MazeCanvas'
-import type { Maze } from './game/types'
+import type { Maze } from '@game/types'
 import { useKeyboardInput } from './input/useKeyboardInput'
-import { startGameLoop } from './render/gameLoop'
+import { startGameLoop, type GameLoop } from './render/gameLoop'
 import { getGame, useGameStore } from './app/store/gameStore'
 import { aggregateInput } from './input/aggregateInput'
 import { Joystick, type JoystickHandle } from './render/Joystick'
-import type { InputSource } from './input/inputSource'
+import { DebugOverlay } from './render/DebugOverlay'
 import { GRID_SIZES, useSettings } from './app/store/settingsStore'
-import { readTheme } from './render/theme'
+import { readTheme, type Theme } from './render/theme'
 import { Hud } from './render/Hud'
-import { buildLevelMaze } from './game/levels'
+import { buildLevelMaze } from '@game/levels'
+import { useViewportMode } from './app/hooks/useViewportMode'
+import { useViewportGestures } from './app/hooks/useViewportGestures'
 
 /**
- * Top-level shell.
+ * 顶层壳。
  *
- * - Builds a maze for the current level on mount and whenever the
- *   user picks a new level / algorithm / size (or hits "New maze",
- *   which rolls a new seed for `procedural`).
- * - Applies the theme to `<html data-theme>` and threads it
- *   through to `MazeCanvas` so the wall cache rebuilds.
- * - Aggregates keyboard + joystick into a single `InputSource`
- *   for the game loop.
- * - Subscribes to the game store for the win banner and the
- *   move count shown in the HUD.
- * - "Next" on the win banner advances the run: `endless` bumps
- *   the difficulty, `procedural` rolls a new seed, hand-designed
- *   levels reset the player on the same maze.
+ * - 挂载时为当前关卡构建迷宫，之后每当用户换关卡 / 算法 / 尺寸
+ *   （或点 "New maze" 给 `procedural` 重摇一颗种子）时重建。
+ * - 把主题应用到 `<html data-theme>`，并把它向下传给 `MazeCanvas`，
+ *   以让墙缓存重建。
+ * - 把键盘和摇杆聚合成一个 `InputSource` 给游戏循环。
+ * - 订阅 game store 拿到胜利条幅和 HUD 里要显示的步数。
+ * - 胜利条幅上的 "Next" 会推进当前这一局：`endless` 提难度、
+ *   `procedural` 重摇种子、手工设计的关卡则在同一张迷宫上把玩家
+ *   重置到起点。
  */
 function App() {
   const algorithm = useSettings((s) => s.algorithm)
@@ -39,32 +38,44 @@ function App() {
   const canvasRef = useRef<MazeCanvasHandle | null>(null)
   const keyboardRef = useKeyboardInput()
   const joystickRef = useRef<JoystickHandle | null>(null)
+  // 视口模式:移动端(<768px 宽)→ mobile,触发 camera transform + 玩家居中。
+  // 用屏幕宽度做单一真理来源,与 Joystick.css 的媒体查询一致。
+  const viewportMode = useViewportMode()
+  const viewport = useViewportGestures({ enabled: viewportMode === 'mobile' })
 
-  // Active theme object — recomputed when the user picks a
-  // different mode. We read from CSS custom properties (which
-  // already encode light/dark) so the rest of the code stays
-  // theme-agnostic. Memoized on `theme` so theme switches
-  // propagate to the wall cache via a fresh reference, and we
-  // don't hit `getComputedStyle` on every render.
-  // `theme` is a re-run trigger, not data — `readTheme()` reads
-  // the live CSS variables on its own.
-  const activeTheme = useMemo(() => {
-    void theme
-    return readTheme()
+  // 当前激活的主题对象 —— 用户切换模式时从 CSS 自定义属性重新
+  // 读一次。真正的 `data-theme` 写入和重新读取都放在
+  // `useLayoutEffect` 里、**不**在渲染体里做：在渲染体里读 CSS
+  // 变量会拿到**上一次**的 `data-theme`（因为改它的那个 effect
+  // 在渲染之后才跑），这样切主题后第一帧的墙缓存会用旧色重建。
+  // 放在 `useLayoutEffect` 里让重渲染在 paint 之前同步完成，新
+  // 主题从第一帧就能看到。
+  const [activeTheme, setActiveTheme] = useState<Theme>(() => readTheme())
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    if (theme === 'auto') {
+      root.removeAttribute('data-theme')
+    } else {
+      root.setAttribute('data-theme', theme)
+    }
+    // 在上面那次 DOM 写入**之后**读 CSS 变量，这样看到的是新
+    // 主题，不是旧的。这是同步"DOM 变更后的派生状态"的官方做法
+    // —— 见 `activeTheme` 上面的块注释。
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setActiveTheme(readTheme())
   }, [theme])
 
-  // Endless mode difficulty — grows each win. Stays at 0 for
-  // other levels; we never use it as a knob elsewhere.
+  // 无尽模式的难度 —— 每赢一局 +1。其他关卡下恒为 0，代码里
+  // 也不会拿它当别的旋钮用。
   const [endlessDifficulty, setEndlessDifficulty] = useState(0)
 
-  // Seed for `procedural` runs. Re-rolled by the "New maze"
-  // button and the "Next" button on the win banner.
+  // `procedural` 用的种子。"New maze" 按钮和胜利条幅的 "Next"
+  // 都会重摇。
   const [seed, setSeed] = useState<number>(() => Math.floor(Math.random() * 0xffffffff))
 
-  // Maze is derived from (level, algorithm, gridSize, seed,
-  // endlessDifficulty) via useMemo — we only re-generate when
-  // one of those changes, and we never call setState inside a
-  // useEffect.
+  // 迷宫由 (level, algorithm, gridSize, seed, endlessDifficulty)
+  // 经 useMemo 派生 —— 只有这几项之一变了才重新生成，且永远不
+  // 在 useEffect 里 setState。
   const maze = useMemo<Maze | null>(() => {
     return buildLevelMaze(level, {
       algorithm,
@@ -74,37 +85,57 @@ function App() {
     })
   }, [level, algorithm, gridSize, seed, endlessDifficulty])
 
-  // Sync maze into the game store whenever it changes.
+  // 迷宫变化时同步进 game store。
   useEffect(() => {
     if (maze) getGame().setMaze(maze)
   }, [maze])
 
-  // Reflect the theme on the document root so CSS variables in
-  // index.css pick the right palette.
+  // 迷宫变了 → pan 和 zoom 全重置,玩家可以重新从迷宫中心出发。
   useEffect(() => {
-    const root = document.documentElement
-    if (theme === 'auto') {
-      root.removeAttribute('data-theme')
-    } else {
-      root.setAttribute('data-theme', theme)
-    }
-  }, [theme])
+    viewport.recenter()
+  }, [maze, viewport])
 
-  // Start the game loop once both input sources are mounted.
-  // Children's useEffects run before this one, so both refs are
-  // populated by the time we read them.
+  // 两路输入源都挂好之后再启动游戏循环。这里不依赖"子 effect
+  // 早于父 effect 跑"这种隐式顺序，而是下一帧再检查一次 —— 哪
+  // 个 ref 还没就位就等。这样对子挂载 effect 的依赖被显式写出
+  // 来，而不是脆弱地依赖未来加进来的中间 effect。
+  //
+  // `getInput` 闭包每帧由 `startGameLoop` 重读两个 ref —— 这样
+  // 即使 Joystick 在未来被条件挂载/卸载、键盘源被重建，循环也
+  // 不会"冻结"在第一次拿到的 source 上。`aggregateInput` 本身只
+  // 是把两个 source 的 `read()` 接起来，没状态，所以每帧重造没
+  // 有额外开销。
   useEffect(() => {
-    const k = keyboardRef.current
-    const j = joystickRef.current?.input
-    if (!k || !j) return
-    const input: InputSource = aggregateInput([k, j])
-    const loop = startGameLoop({
-      input,
-      getCanvas: () => canvasRef.current,
-    })
+    let cancelled = false
+    let loop: GameLoop | null = null
+    let polls = 0
+    const MAX_POLLS = 120 // ~2 秒 @60fps；超过就放弃，正常情况下一帧内就位
+
+    const start = (): void => {
+      if (cancelled) return
+      const k = keyboardRef.current
+      const j = joystickRef.current?.input
+      if (!k || !j) {
+        if (++polls >= MAX_POLLS) return
+        // 推迟到下一帧；那时子挂载 effect 应该已经填好了两个 ref。
+        requestAnimationFrame(start)
+        return
+      }
+      loop = startGameLoop({
+        getInput: () => {
+          const kk = keyboardRef.current
+          const jj = joystickRef.current?.input
+          if (!kk || !jj) return null
+          return aggregateInput([kk, jj])
+        },
+        getCanvas: () => canvasRef.current,
+      })
+    }
+    start()
+
     return () => {
-      loop.stop()
-      input.destroy()
+      cancelled = true
+      loop?.stop()
     }
   }, [keyboardRef])
 
@@ -114,7 +145,8 @@ function App() {
 
   const onReset = useCallback(() => {
     getGame().resetPlayer()
-  }, [])
+    viewport.resetPan()
+  }, [viewport])
 
   const onNext = useCallback(() => {
     if (level === 'endless') {
@@ -122,15 +154,13 @@ function App() {
     } else if (level === 'procedural') {
       setSeed(Math.floor(Math.random() * 0xffffffff))
     } else {
-      // Hand-designed level: maze is fixed, just reset the
-      // player so they can play it again.
+      // 手工设计关卡：迷宫固定，把玩家重置到起点重玩。
       getGame().resetPlayer()
     }
   }, [level])
 
-  // Ref + effect: when the win banner appears, focus the "Next"
-  // button and bind Esc to the same action so keyboard users
-  // don't need to mouse over to dismiss the banner.
+  // ref + effect：胜利条幅出现时，把焦点放到 "Next" 按钮上，
+  // 并把 Esc 绑到同一个动作 —— 这样键盘用户不用再把鼠标挪过去。
   const winBtnRef = useRef<HTMLButtonElement | null>(null)
   useEffect(() => {
     if (status !== 'won') return
@@ -147,20 +177,36 @@ function App() {
 
   return (
     <div className="app-root">
-      <MazeCanvas ref={canvasRef} maze={maze} theme={activeTheme} />
+      <MazeCanvas
+        ref={canvasRef}
+        canvasRef={viewport.canvasRef}
+        panRef={viewport.panRef}
+        zoomRef={viewport.zoomRef}
+        maze={maze}
+        theme={activeTheme}
+        viewportMode={viewportMode}
+      />
       <Joystick ref={joystickRef} />
-      <Hud onNewMaze={onNewMaze} onReset={onReset} moves={moves} />
+      <Hud
+        onNewMaze={onNewMaze}
+        onReset={onReset}
+        moves={moves}
+        onZoomIn={() => viewport.setZoom(viewport.zoomRef.current * 1.25)}
+        onZoomOut={() => viewport.setZoom(viewport.zoomRef.current / 1.25)}
+        onRecenter={viewport.recenter}
+      />
+      <DebugOverlay canvasRef={canvasRef} />
       {status === 'won' && (
         <div className="win-banner" role="status" aria-live="polite">
-          <strong>You won!</strong>
-          <span> {moves} move{moves === 1 ? '' : 's'}</span>
+          <strong>胜利！</strong>
+          <span> 共 {moves} 步</span>
           <button
             ref={winBtnRef}
             className="win-banner-btn"
             onClick={onNext}
             type="button"
           >
-            {level === 'endless' ? 'Next level' : level === 'procedural' ? 'New maze' : 'Play again'}
+            {level === 'endless' ? '下一关' : level === 'procedural' ? '新迷宫' : '再玩一次'}
           </button>
         </div>
       )}
