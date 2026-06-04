@@ -129,14 +129,14 @@ Then a new describe block:
 
 ```ts
 describe('zoomAroundPoint', () => {
-  it('anchor at canvas center leaves pan unchanged', () => {
+  it('anchor at canvas center, non-zero oldPan: pan shifts by oldPan * (1 - factor)', () => {
     const out = zoomAroundPoint(
       { pan: { x: 10, y: 20 }, zoom: 2 },
       { x: 200, y: 400 },
       1.5,
       { width: 400, height: 800 },
     )
-    expect(out.pan).toEqual({ x: 10, y: 20 })
+    expect(out.pan).toEqual({ x: 15, y: 30 })
   })
   it('factor = 1 returns the input state (identity)', () => {
     const out = zoomAroundPoint(
@@ -148,27 +148,27 @@ describe('zoomAroundPoint', () => {
     expect(out.pan).toEqual({ x: 30, y: 40 })
     expect(out.zoom).toBe(1.2)
   })
-  it('zooming in around top-left anchor pulls pan negative (world sticks to corner)', () => {
-    // anchor at (0,0); zoom 1 → 2: pan becomes (0 - 0 - 0) * (1 - 0.5) = 0; pan.x - (200)*(1-0.5) = 0-100 = -100
+  it('zooming in around top-left anchor pulls pan positive (world sticks to corner)', () => {
+    // anchor at (0,0); zoom 1 → 2: pan.x = 0 + (0 - 200 - 0) * (1 - 2) = 0 + 200 = 200
     const out = zoomAroundPoint(
       { pan: { x: 0, y: 0 }, zoom: 1 },
       { x: 0, y: 0 },
       2,
       { width: 400, height: 800 },
     )
-    expect(out.pan.x).toBeCloseTo(-200, 5)
-    expect(out.pan.y).toBeCloseTo(-400, 5)
+    expect(out.pan.x).toBeCloseTo(200, 5)
+    expect(out.pan.y).toBeCloseTo(400, 5)
   })
-  it('zooming in around bottom-right anchor pulls pan positive', () => {
-    // anchor at (W, H); zoom 1 → 2: pan.x = 0 + (W - W/2 - 0) * (1 - 0.5) = W/2 * 0.5 = W/4 = 100
+  it('zooming in around bottom-right anchor pulls pan negative', () => {
+    // anchor at (W, H); zoom 1 → 2: pan.x = 0 + (W - W/2 - 0) * (1 - 2) = -W/2 = -200
     const out = zoomAroundPoint(
       { pan: { x: 0, y: 0 }, zoom: 1 },
       { x: 400, y: 800 },
       2,
       { width: 400, height: 800 },
     )
-    expect(out.pan.x).toBeCloseTo(100, 5)
-    expect(out.pan.y).toBeCloseTo(200, 5)
+    expect(out.pan.x).toBeCloseTo(-200, 5)
+    expect(out.pan.y).toBeCloseTo(-400, 5)
   })
   it('the world point under the anchor stays put across the zoom (regression)', () => {
     // Setup: zoom 1, pan 0, canvas 400x800. anchor (100, 200).

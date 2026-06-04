@@ -37,6 +37,29 @@ export function clampZoom(zoom: number, min: number, max: number): number {
 }
 
 /**
+ * Compute the pan that keeps a world point anchored under `anchor` (CSS px)
+ * across a multiplicative zoom change. Identity when `factor === 1`; keeps
+ * the canvas-centered anchor stable when `anchor === canvas/2`.
+ *
+ * Formula (per axis): newPan = oldPan + (anchor - canvas/2 - oldPan) * (1 - factor)
+ */
+export function zoomAroundPoint(
+  state: { pan: { x: number; y: number }; zoom: number },
+  anchor: { x: number; y: number },
+  factor: number,
+  canvas: { width: number; height: number },
+): { pan: { x: number; y: number }; zoom: number } {
+  const newZoom = state.zoom * factor
+  return {
+    pan: {
+      x: state.pan.x + (anchor.x - canvas.width / 2 - state.pan.x) * (1 - factor),
+      y: state.pan.y + (anchor.y - canvas.height / 2 - state.pan.y) * (1 - factor),
+    },
+    zoom: newZoom,
+  }
+}
+
+/**
  * 把玩家的分数格子坐标折算成 layout 坐标系下的世界像素中心。
  * 不含 layout.originX/Y —— 那属于"迷宫在容器内居中" 的偏移,
  * 在 mobile 模式我们用 camera transform 自己处理。

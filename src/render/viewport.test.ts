@@ -6,7 +6,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import fc from 'fast-check'
-import { NEAR_VIEW_CELLS, playerWorldCenter, computeZoom, clampPan, MIN_ZOOM, MAX_ZOOM, clampZoom } from './viewport'
+import { NEAR_VIEW_CELLS, playerWorldCenter, computeZoom, clampPan, MIN_ZOOM, MAX_ZOOM, clampZoom, zoomAroundPoint } from './viewport'
 
 describe('playerWorldCenter', () => {
   it('把 (visualX, visualY) 折算到 layout 坐标系下的像素中心', () => {
@@ -233,5 +233,65 @@ describe('clampPan 属性', () => {
         },
       ),
     )
+  })
+})
+
+describe('zoomAroundPoint', () => {
+  it('anchor at canvas center, non-zero oldPan: pan shifts by oldPan * (1 - factor)', () => {
+    const out = zoomAroundPoint(
+      { pan: { x: 10, y: 20 }, zoom: 2 },
+      { x: 200, y: 400 },
+      1.5,
+      { width: 400, height: 800 },
+    )
+    expect(out.pan).toEqual({ x: 15, y: 30 })
+  })
+  it('factor = 1 returns the input state (identity)', () => {
+    const out = zoomAroundPoint(
+      { pan: { x: 30, y: 40 }, zoom: 1.2 },
+      { x: 50, y: 60 },
+      1,
+      { width: 400, height: 800 },
+    )
+    expect(out.pan).toEqual({ x: 30, y: 40 })
+    expect(out.zoom).toBe(1.2)
+  })
+  it('zooming in around top-left anchor pulls pan positive (world sticks to corner)', () => {
+    // anchor at (0,0); zoom 1 → 2: pan.x = 0 + (0 - 200 - 0) * (1 - 2) = 0 + 200 = 200
+    const out = zoomAroundPoint(
+      { pan: { x: 0, y: 0 }, zoom: 1 },
+      { x: 0, y: 0 },
+      2,
+      { width: 400, height: 800 },
+    )
+    expect(out.pan.x).toBeCloseTo(200, 5)
+    expect(out.pan.y).toBeCloseTo(400, 5)
+  })
+  it('zooming in around bottom-right anchor pulls pan negative', () => {
+    // anchor at (W, H); zoom 1 → 2: pan.x = 0 + (W - W/2 - 0) * (1 - 2) = -W/2 = -200
+    const out = zoomAroundPoint(
+      { pan: { x: 0, y: 0 }, zoom: 1 },
+      { x: 400, y: 800 },
+      2,
+      { width: 400, height: 800 },
+    )
+    expect(out.pan.x).toBeCloseTo(-200, 5)
+    expect(out.pan.y).toBeCloseTo(-400, 5)
+  })
+  it('the world point under the anchor stays put across the zoom (regression)', () => {
+    // Setup: zoom 1, pan 0, canvas 400x800. anchor (100, 200).
+    //   world W.x = (anchor.x - canvas.x/2 - pan.x) / zoom = (100 - 200) / 1 = -100
+    //   world W.y = (200 - 400) / 1 = -200
+    // After zoomAroundPoint to factor 2, the same W.x should still project to anchor.x.
+    const before = { pan: { x: 0, y: 0 }, zoom: 1 }
+    const canvas = { width: 400, height: 800 }
+    const anchor = { x: 100, y: 200 }
+    const worldX = (anchor.x - canvas.width / 2 - before.pan.x) / before.zoom
+    const worldY = (anchor.y - canvas.height / 2 - before.pan.y) / before.zoom
+    const after = zoomAroundPoint(before, anchor, 2, canvas)
+    const screenX = worldX * after.zoom + canvas.width / 2 + after.pan.x
+    const screenY = worldY * after.zoom + canvas.height / 2 + after.pan.y
+    expect(screenX).toBeCloseTo(anchor.x, 5)
+    expect(screenY).toBeCloseTo(anchor.y, 5)
   })
 })
