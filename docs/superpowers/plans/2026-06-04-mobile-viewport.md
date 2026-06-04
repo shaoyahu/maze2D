@@ -356,18 +356,21 @@ describe('clampPan (new: maze overlap only, no player-in-screen fallback)', () =
     expect(r.x).toBe(-400)
   })
 
-  it('maze fully visible in the screen: pan is unconstrained (range wide open)', () => {
-    // mazeW*zoom = 100*0.5 = 50 < areaW = 400; range width >= 2*areaW
-    // player at the maze center: edgeMinX = 50 - 50 - 200 = -200, edgeMaxX = 50 + 200 = 250
-    // pan=400 should NOT be clamped (panning the small maze off-screen is fine)
+  it('maze smaller than canvas: pan can extend past the old "player in screen" half-width', () => {
+    // mazeW*zoom = 100*0.5 = 50 < canvasW = 400, so the maze fits fully in the screen.
+    // New range: edgeMinX = 50*0.5 - 100*0.5 - 200 = -225
+    //            edgeMaxX = 50*0.5 + 200 = 225
+    // The old "player in screen" range was [-canvasW/2, canvasW/2] = [-200, 200].
+    // pan=210 would have been clamped to 200 by the old constraint; the new
+    // constraint only requires screen-maze overlap, so it passes through.
     const r = clampPan(
-      { x: 400, y: 400 },
+      { x: 210, y: 210 },
       { x: 50, y: 50 },
       0.5,
       { width: 400, height: 400 },
       { width: 100, height: 100 },
     )
-    expect(r).toEqual({ x: 400, y: 400 })
+    expect(r).toEqual({ x: 210, y: 210 })
   })
 
   it('player in a big maze corner: pan can be far past the old "player in screen" range', () => {

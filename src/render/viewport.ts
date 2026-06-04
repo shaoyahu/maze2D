@@ -109,66 +109,30 @@ export function computeZoom(
 }
 
 /**
- * 把 pan 夹紧到合法范围。
+ * 把 pan 夹紧到合法范围 —— "屏幕至少有一格跟迷宫重叠"。
  *
- * 推导:迷宫左 (world=0) 屏幕 X = `areaW/2 + panX - playerWorldX*zoom`,
- * 要求 ≥ 0;迷宫右 (world=mazeW) 屏幕 X = `mazeW*zoom + areaW/2 +
- * panX - playerWorldX*zoom`,要求 ≤ areaW。对称处理 y。这两个约束
- * 给出 min/max 区间,但**只在迷宫 ≤ 可见区域**时非空。
+ * 推导:屏幕左 worldX = `playerWorld.x - panX/zoom - canvasW/(2*zoom)`,
+ * 屏幕右 worldX = `playerWorld.x - panX/zoom + canvasW/(2*zoom)`。
+ * "屏幕跟迷宫重叠" = `屏幕左 ≤ mazeWorld.width AND 屏幕右 ≥ 0`。
+ * 化简得 `edgeMinX = playerWorld.x*zoom - mazeWorld.width*zoom - canvasW/2`,
+ * `edgeMaxX = playerWorld.x*zoom + canvasW/2`(x 轴;y 轴同构)。
  *
- * 玩家在大迷宫角落时 (例如 30x30 迷宫 + 7x7 可见 + 玩家在 (0,0)),
- * 迷宫右边在 world=mazeW 处,屏幕 X = `mazeW*zoom + areaW/2 - playerX*zoom`
- * 远大于 areaW —— 公式给出的 max < min,区间退化。如果直接用这个
- * 空区间调用 `clamp`,它会按输入大小在两个极端之间二选一,导致
- * 拖拽时 pan 在 +150 / -1389 / -160 之间乱跳,玩家被甩出屏幕。
- *
- * 退化时回退到"玩家在屏幕内" (panX ∈ [-areaW/2, +areaW/2]) ——
- * 这条永远有效,语义上也合理:玩家离屏幕边缘一格以上,可见区域
- * 自然落在迷宫内 (因为迷宫 > 可见区域) 或部分延伸出迷宫 (因为
- * 玩家在角落,这是几何上不可避免的)。
+ * 区间宽度 = `mazeWorld.width*zoom + canvasW`,恒 ≥ canvasW > 0,始终非空
+ * —— 不再需要"玩家在屏幕内" 兜底。玩家可以完全出屏幕。
  */
 export function clampPan(
   pan: { x: number; y: number },
   playerWorld: { x: number; y: number },
   zoom: number,
-  canvas: Area,
+  canvas: { width: number; height: number },
   mazeWorld: { width: number; height: number },
 ): { x: number; y: number } {
-  // 公式给的"迷宫 4 边对齐屏幕 4 边"约束
-  const edgeMinX = playerWorld.x * zoom - canvas.width / 2
-  const edgeMaxX = playerWorld.x * zoom - mazeWorld.width * zoom + canvas.width / 2
-  const edgeMinY = playerWorld.y * zoom - canvas.height / 2
-  const edgeMaxY = playerWorld.y * zoom - mazeWorld.height * zoom + canvas.height / 2
-
-  // "玩家在屏幕内"永远有效的兜底约束
-  const screenMinX = -canvas.width / 2
-  const screenMaxX = canvas.width / 2
-  const screenMinY = -canvas.height / 2
-  const screenMaxY = canvas.height / 2
-
   return {
-    x: clampAxis(pan.x, edgeMinX, edgeMaxX, screenMinX, screenMaxX),
-    y: clampAxis(pan.y, edgeMinY, edgeMaxY, screenMinY, screenMaxY),
+    x: clamp(pan.x, playerWorld.x * zoom - mazeWorld.width * zoom - canvas.width / 2,
+              playerWorld.x * zoom + canvas.width / 2),
+    y: clamp(pan.y, playerWorld.y * zoom - mazeWorld.height * zoom - canvas.height / 2,
+              playerWorld.y * zoom + canvas.height / 2),
   }
-}
-
-/**
- * 单轴 clamp。`edgeMin/edgeMax` 是迷宫边对齐屏幕的约束;
- * `screenMin/screenMax` 是"玩家在屏幕内"的兜底。当
- * `edgeMin ≤ edgeMax` 时区间有效,取两者交集;否则
- * (玩家在大型迷宫角落时) 用兜底区间。
- */
-function clampAxis(
-  value: number,
-  edgeMin: number,
-  edgeMax: number,
-  screenMin: number,
-  screenMax: number,
-): number {
-  if (edgeMin <= edgeMax) {
-    return clamp(value, Math.max(edgeMin, screenMin), Math.min(edgeMax, screenMax))
-  }
-  return clamp(value, screenMin, screenMax)
 }
 
 function clamp(value: number, min: number, max: number): number {

@@ -168,8 +168,8 @@ edgeMaxX = pw.x*zoom + canvas.width/2
 **总是非空**,不再需要兜底。
 
 当 `mazeWorld.width*zoom ≤ canvas.width`(迷宫完全塞得进屏幕)时,
-区间宽度 ≥ 2*canvas.width,允许 pan 把迷宫挪到屏幕任何位置 — 因为
-迷宫完全可见,panning 不会丢东西。
+区间宽度 ∈ `[canvas.width, 2*canvas.width]`,允许玩家把迷宫
+在屏幕内任意滑动 — 迷宫完全可见,任何 pan 位置都不会丢东西。
 
 ### `computeZoom` 不变
 

@@ -80,94 +80,81 @@ describe('clampZoom', () => {
   })
 })
 
-describe('clampPan', () => {
-  it('pan=0 在合法区间时原样返回', () => {
-    // mazeW=100, zoom=2, areaW=400, playerWorld.x=50
-    // panX 范围 [50*2 - 200, 50*2 - 100*2 + 200] = [-100, 100]
-    const result = clampPan(
+describe('clampPan (new: maze overlap only, no player-in-screen fallback)', () => {
+  it('pan=0 inside the legal range is returned as-is', () => {
+    // mazeW=200, zoom=1, areaW=400, playerWorld.x=100
+    // range: [100 - 200 - 200, 100 + 200] = [-300, 300]; pan=0 fits
+    const r = clampPan(
       { x: 0, y: 0 },
+      { x: 100, y: 100 },
+      1,
+      { width: 400, height: 400 },
+      { width: 200, height: 200 },
+    )
+    expect(r).toEqual({ x: 0, y: 0 })
+  })
+
+  it('clamps to the right edge of the maze', () => {
+    // mazeW=100, zoom=2, areaW=400, playerWorld.x=50
+    // edgeMaxX = 50*2 + 200 = 300
+    const r = clampPan(
+      { x: 9999, y: 0 },
       { x: 50, y: 50 },
       2,
       { width: 400, height: 400 },
       { width: 100, height: 100 },
     )
-    expect(result).toEqual({ x: 0, y: 0 })
+    expect(r.x).toBe(300)
   })
 
-  it('pan 超过右界时夹紧到右界', () => {
-    // 同上,右界 = 100
-    const result = clampPan(
-      { x: 500, y: 0 },
-      { x: 50, y: 50 },
-      2,
-      { width: 400, height: 400 },
-      { width: 100, height: 100 },
-    )
-    expect(result.x).toBe(100)
-    expect(result.y).toBe(0)
-  })
-
-  it('玩家紧贴迷宫左边界:左约束 = -areaW/2', () => {
-    // playerWorld.x = 0 → panX_min = 0*2 - 200 = -200
-    const result = clampPan(
-      { x: -1000, y: 0 },
+  it('clamps to the left edge of the maze (player at x=0)', () => {
+    // edgeMinX = 0*2 - 100*2 - 200 = -400
+    const r = clampPan(
+      { x: -9999, y: 0 },
       { x: 0, y: 50 },
       2,
       { width: 400, height: 400 },
       { width: 100, height: 100 },
     )
-    expect(result.x).toBe(-200)
+    expect(r.x).toBe(-400)
   })
 
-  it('玩家紧贴迷宫右边界:右约束 = +areaW/2', () => {
-    // playerWorld.x = mazeW = 100 → panX_max = 100*2 - 100*2 + 200 = 200
-    const result = clampPan(
-      { x: 1000, y: 0 },
-      { x: 100, y: 50 },
-      2,
+  it('maze smaller than canvas: pan can extend past the old "player in screen" half-width', () => {
+    // mazeW*zoom = 100*0.5 = 50 < canvasW = 400, so the maze fits fully in the screen.
+    // New range: edgeMinX = 50*0.5 - 100*0.5 - 200 = -225
+    //            edgeMaxX = 50*0.5 + 200 = 225
+    // The old "player in screen" range was [-canvasW/2, canvasW/2] = [-200, 200].
+    // pan=210 would have been clamped to 200 by the old constraint; the new
+    // constraint only requires screen-maze overlap, so it passes through.
+    const r = clampPan(
+      { x: 210, y: 210 },
+      { x: 50, y: 50 },
+      0.5,
       { width: 400, height: 400 },
       { width: 100, height: 100 },
     )
-    expect(result.x).toBe(200)
+    expect(r).toEqual({ x: 210, y: 210 })
   })
 
-  it('小迷宫 (mazeW*zoom < areaW):pan=0 在合法区间,不被夹出 (0, 0)', () => {
-    // mazeW=200, zoom=0.5, areaW=400, playerWorld.x=100
-    // panX 范围 [50 - 200, 50 - 100 + 200] = [-150, 150]
-    const result = clampPan(
-      { x: 0, y: 0 },
-      { x: 100, y: 100 },
-      0.5,
-      { width: 400, height: 400 },
-      { width: 200, height: 200 },
-    )
-    expect(result).toEqual({ x: 0, y: 0 })
-  })
-
-  it('玩家在大迷宫角落:公式范围退化时回退到"玩家在屏幕内"', () => {
-    // 复现 30x30 迷宫 + 7x7 可见 + 玩家在 (0,0) 角落的真实 case。
-    // 公式给出 min=160.3, max=-1389,范围为空 —— 不处理会按输入在
-    // 两个极端之间乱跳,玩家被甩出屏幕。修复后回退到 [-areaW/2, +areaW/2]。
-    const result = clampPan(
-      { x: 50, y: 50 },
+  it('player in a big maze corner: pan can be far past the old "player in screen" range', () => {
+    // Big maze (mazeW=360, zoom≈4.45) with player at the corner (6, 6).
+    // Old clampPan would constrain panX to ±187 (player-in-screen).
+    // New constraint: edgeMinX = 6*4.452 - 360*4.452 - 187 = 26.7 - 1602.7 - 187 ≈ -1763
+    //                 edgeMaxX = 6*4.452 + 187 ≈ 213.7
+    // panX = -1500 should NOT be clamped (player is fine to leave the screen).
+    const r = clampPan(
+      { x: -1500, y: 0 },
       { x: 6, y: 6 },
       4.452,
       { width: 374, height: 772 },
       { width: 360, height: 360 },
     )
-    // 玩家在屏幕内:panX ∈ [-187, +187],panY ∈ [-386, +386]
-    expect(result.x).toBeGreaterThanOrEqual(-187)
-    expect(result.x).toBeLessThanOrEqual(187)
-    expect(result.y).toBeGreaterThanOrEqual(-386)
-    expect(result.y).toBeLessThanOrEqual(386)
-    // 关键:不应跳到任意一端的极端值
-    expect(result.x).not.toBeCloseTo(160.3, 0)
-    expect(result.x).not.toBeCloseTo(-1389, 0)
+    expect(r.x).toBeCloseTo(-1500, 1)
+    // sanity: not the old ±187 fallback
+    expect(Math.abs(r.x)).toBeGreaterThan(187)
   })
 
-  it('玩家在大迷宫角落,正向拖动:pan 单调跟随不被乱跳', () => {
-    // 模拟"按住右拖 150px" 的累积:从 0 每次 +15,应该平滑到 150,
-    // 而不是 0 → -1389 → -160.3 → -1389 这样的乱跳。
+  it('player in a big maze corner: positive drag accumulates smoothly', () => {
     let pan = { x: 0, y: 0 }
     for (let i = 0; i < 10; i++) {
       pan = clampPan(
@@ -178,19 +165,19 @@ describe('clampPan', () => {
         { width: 360, height: 360 },
       )
     }
-    // 累积输入 150/100,玩家在屏幕内,应原样保留
+    // accumulated input 150/100, well inside [edgeMin, edgeMax] from the case above
     expect(pan.x).toBeCloseTo(150, 1)
     expect(pan.y).toBeCloseTo(100, 1)
   })
 })
 
 describe('clampPan 属性', () => {
-  it('输出永远在合法区间内 (相对容差)', () => {
+  it('output always lies in [pw.x*zoom - mazeW*zoom - canvasW/2, pw.x*zoom + canvasW/2]', () => {
     fc.assert(
       fc.property(
         fc.record({
-          panX: fc.double({ min: -2000, max: 2000, noNaN: true }),
-          panY: fc.double({ min: -2000, max: 2000, noNaN: true }),
+          panX: fc.double({ min: -5000, max: 5000, noNaN: true }),
+          panY: fc.double({ min: -5000, max: 5000, noNaN: true }),
           playerX: fc.double({ min: 0, max: 500, noNaN: true }),
           playerY: fc.double({ min: 0, max: 500, noNaN: true }),
           zoom: fc.double({ min: 0.5, max: 5, noNaN: true }),
@@ -198,16 +185,10 @@ describe('clampPan 属性', () => {
           canvasH: fc.double({ min: 100, max: 1000, noNaN: true }),
           mazeW: fc.double({ min: 10, max: 1000, noNaN: true }),
           mazeH: fc.double({ min: 10, max: 1000, noNaN: true }),
-        }).filter(({ canvasW, canvasH, mazeW, mazeH, zoom }) => {
-          // 排除迷宫在每维上"略大于"canvas 的边界 case
-          // (浮点表示让 mazeW * zoom 略超 canvasW,clamp 区间退化)
-          return mazeW * zoom <= canvasW && mazeH * zoom <= canvasH
         }),
         ({ panX, panY, playerX, playerY, zoom, canvasW, canvasH, mazeW, mazeH }) => {
-          // 把玩家裁到迷宫内,避免物理上不可能的输入污染测试
           const px = Math.min(playerX, mazeW)
           const py = Math.min(playerY, mazeH)
-
           const result = clampPan(
             { x: panX, y: panY },
             { x: px, y: py },
@@ -215,21 +196,14 @@ describe('clampPan 属性', () => {
             { width: canvasW, height: canvasH },
             { width: mazeW, height: mazeH },
           )
-
-          // 内部 min/max = playerWorld*zoom ± canvas/2 - mazeWorld*zoom
-          // 测试里复算同样的式子,断言 clampPan 输出在 [min, max] 内。
-          // 用相对容差 1e-9 (zoom * 1000 * 1e-9 = 1e-6 量级,远小于 canvas 1px)
-          const minX = px * zoom - canvasW / 2
-          const maxX = px * zoom - mazeW * zoom + canvasW / 2
-          const minY = py * zoom - canvasH / 2
-          const maxY = py * zoom - mazeH * zoom + canvasH / 2
-          const tolX = 1e-9 * Math.max(Math.abs(minX), Math.abs(maxX), canvasW)
-          const tolY = 1e-9 * Math.max(Math.abs(minY), Math.abs(maxY), canvasH)
-
-          expect(result.x).toBeGreaterThanOrEqual(minX - tolX)
-          expect(result.x).toBeLessThanOrEqual(maxX + tolX)
-          expect(result.y).toBeGreaterThanOrEqual(minY - tolY)
-          expect(result.y).toBeLessThanOrEqual(maxY + tolY)
+          const minX = px * zoom - mazeW * zoom - canvasW / 2
+          const maxX = px * zoom + canvasW / 2
+          const minY = py * zoom - mazeH * zoom - canvasH / 2
+          const maxY = py * zoom + canvasH / 2
+          expect(result.x).toBeGreaterThanOrEqual(minX)
+          expect(result.x).toBeLessThanOrEqual(maxX)
+          expect(result.y).toBeGreaterThanOrEqual(minY)
+          expect(result.y).toBeLessThanOrEqual(maxY)
         },
       ),
     )
