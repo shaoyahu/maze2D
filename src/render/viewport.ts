@@ -59,6 +59,23 @@ export function zoomAroundPoint(
   }
 }
 
+/* eslint-disable @typescript-eslint/no-unused-vars */
+/**
+ * Target pan for "recenter" (回中). Always the origin — the hook layer
+ * separately resets zoom. Kept as a function (not a constant object) so
+ * callers can swap to a real center computation later (e.g. follow a
+ * different anchor than the player).
+ */
+export function recenterPan(
+  _playerWorld: { x: number; y: number },
+  _zoom: number,
+  _canvas: { width: number; height: number },
+  _mazeWorld: { width: number; height: number },
+): { x: number; y: number } {
+  return { x: 0, y: 0 }
+}
+/* eslint-enable @typescript-eslint/no-unused-vars */
+
 /**
  * 把玩家的分数格子坐标折算成 layout 坐标系下的世界像素中心。
  * 不含 layout.originX/Y —— 那属于"迷宫在容器内居中" 的偏移,

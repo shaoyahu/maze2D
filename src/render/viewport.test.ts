@@ -6,7 +6,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import fc from 'fast-check'
-import { NEAR_VIEW_CELLS, playerWorldCenter, computeZoom, clampPan, MIN_ZOOM, MAX_ZOOM, clampZoom, zoomAroundPoint } from './viewport'
+import { NEAR_VIEW_CELLS, playerWorldCenter, computeZoom, clampPan, MIN_ZOOM, MAX_ZOOM, clampZoom, zoomAroundPoint, recenterPan } from './viewport'
 
 describe('playerWorldCenter', () => {
   it('把 (visualX, visualY) 折算到 layout 坐标系下的像素中心', () => {
@@ -293,5 +293,22 @@ describe('zoomAroundPoint', () => {
     const screenY = worldY * after.zoom + canvas.height / 2 + after.pan.y
     expect(screenX).toBeCloseTo(anchor.x, 5)
     expect(screenY).toBeCloseTo(anchor.y, 5)
+  })
+})
+
+describe('recenterPan', () => {
+  it('always returns the origin', () => {
+    expect(
+      recenterPan({ x: 100, y: 100 }, 2, { width: 400, height: 800 }, { width: 500, height: 500 }),
+    ).toEqual({ x: 0, y: 0 })
+    expect(
+      recenterPan({ x: 0, y: 0 }, 1, { width: 1, height: 1 }, { width: 1, height: 1 }),
+    ).toEqual({ x: 0, y: 0 })
+  })
+  it('ignores all arguments except the call site', () => {
+    // Two calls with totally different inputs must return the same value.
+    const a = recenterPan({ x: 1, y: 2 }, 0.5, { width: 1, height: 1 }, { width: 1, height: 1 })
+    const b = recenterPan({ x: 999, y: -999 }, 3, { width: 1000, height: 1000 }, { width: 9999, height: 9999 })
+    expect(a).toEqual(b)
   })
 })
