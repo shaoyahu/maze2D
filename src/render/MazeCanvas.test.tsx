@@ -177,31 +177,6 @@ describe('MazeCanvas cursor (mobile + cameraEnabled)', () => {
     expect(canvas.style.cursor).toBe('grab')
   })
 
-  // 拖拽中的 'grabbing' 视觉以前由 MazeCanvas 的 pointer handlers
-  // 维护,现在 hook 拥有 pointer 事件、MazeCanvas 不再参与 ——
-  // 'grabbing' 这种过渡视觉是 hook 层关注的(并且当前 hook 也不
-  // 写它,因为 setPointerCapture 已经接管了 hit-target)。这里
-  // 只保留"mount 后 cursor === 'grab'"的契约。
-  it('mobile + 大迷宫: cursor 持续保持 grab(pointer 事件由 hook 拥有,不再切 grabbing)', () => {
-    mockCanvasSize(400, 400)
-    HTMLCanvasElement.prototype.getContext = vi.fn().mockReturnValue(makeMockContext())
-    const ref = createRef<MazeCanvasHandle>()
-    const refs = makeRefs()
-    render(
-      <MazeCanvas
-        ref={ref}
-        canvasRef={refs.canvasRef}
-        panRef={refs.panRef}
-        zoomRef={refs.zoomRef}
-        maze={LEVEL_1}
-        theme={DARK_THEME}
-        viewportMode="mobile"
-      />,
-    )
-    refs.canvasRef.current = document.querySelector('canvas') as HTMLCanvasElement
-    const canvas = refs.canvasRef.current
-    expect(canvas.style.cursor).toBe('grab')
-  })
 })
 
 describe('MazeCanvas cursor (cameraEnabled = false)', () => {
