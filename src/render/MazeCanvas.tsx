@@ -201,6 +201,25 @@ export const MazeCanvas = forwardRef<MazeCanvasHandle, MazeCanvasProps>(function
     canvas.style.cursor = cameraEnabled ? 'grab' : ''
   }, [cameraEnabled, canvasRef])
 
+  // 把 `zoomRef.current` 镜像到 `data-user-zoom` 属性 ——
+  // E2E smoke test 用这个 attribute 验证 HUD 按钮是否真的改了
+  // `zoomRef`。`zoomRef` 是 ref,组件不会重渲染,所以用 rAF 在
+  // 每帧把当前值刷到 dataset,测试里就能在按钮点击后立即读到。
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    let raf = 0
+    const sync = (): void => {
+      canvas.dataset['userZoom'] = zoomRef.current.toFixed(3)
+      raf = requestAnimationFrame(sync)
+    }
+    sync()
+    return () => cancelAnimationFrame(raf)
+    // canvasRef / zoomRef 都是父组件传进来的稳定 ref,只挂载时跑
+    // 一次,卸载时清掉 rAF 循环。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   // ----- redraw ---------------------------------------------------------
 
   const redraw = useCallback(
