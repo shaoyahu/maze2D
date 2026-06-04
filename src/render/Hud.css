@@ -110,15 +110,36 @@
   font-size: 13px;
 }
 
-/* 小屏 —— 把算法/尺寸那一组和按钮组分开堆叠，藏掉字段标签
- * 节省横向空间。 */
+/* 小屏 —— 2 行布局，viewport 控制放在第二行。 */
 @media (max-width: 480px) {
   .hud {
-    flex-wrap: wrap;
-    gap: 8px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
     padding: 6px 8px;
   }
+  .hud-group {
+    justify-content: space-between;
+    gap: 6px;
+  }
+  /* Hide the field labels on mobile — saves horizontal space, the select
+   * itself is still labelled by its `aria-label`. */
   .hud-field-label {
     display: none;
+  }
+  /* The viewport controls (zoom + recenter) wrap to the second row together
+   * with the "reset" / "new maze" actions. */
+  .hud-zoom {
+    flex: 0 0 auto;
+  }
+  .hud-group-end {
+    width: 100%;
+    justify-content: space-between;
+  }
+  /* Pull the zoom cluster + actions group onto a second line, leaving
+   * the level + moves on the first line. We do this with `order` rather
+   * than restructuring JSX so desktop and mobile share one tree. */
+  .hud-zoom {
+    order: 3;
   }
 }
