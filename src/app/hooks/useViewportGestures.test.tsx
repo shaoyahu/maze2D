@@ -173,12 +173,73 @@ describe('useViewportGestures (skeleton)', () => {
     dispatch('pointermove', 1, 100, 200)
     dispatch('pointermove', 2, 300, 200)
 
-    // zoom should have grown (factor = 200/100 = 2 → clamped to 2 since 2 < 3).
-    // But the hook reads pointer positions from both pointermove events; if
-    // we dispatch them sequentially, the second's `lastX/Y` overwrites the
-    // first's. We need a richer "current pointers" map; that is added in
-    // step 3. For now, assert the API contract: zoomRef.current !== 1.
-    expect(vp.zoomRef.current).not.toBe(1)
+    // factor = 200/100 = 2 → newZoom = 1 * 2 = 2 (in [0.5, 3], no clamp).
+    // jsdom's getBoundingClientRect() returns 0×0, so the fallback canvas
+    // size is { width: 1, height: 1 }. With anchor=(200,200), startPan=(0,0),
+    // zoomAroundPoint gives newPan = 0 + (200 - 0.5 - 0) * (1 - 2) = -199.5.
+    // All math is deterministic, so we assert the exact values — this catches
+    // regressions where the right zoom factor is computed but the pan re-anchor
+    // is skipped (or zoomAroundPoint is called with wrong arguments).
+    expect(vp.zoomRef.current).toBe(2)
+    expect(vp.panRef.current.x).toBeCloseTo(-199.5, 5)
+    expect(vp.panRef.current.y).toBeCloseTo(-199.5, 5)
+  })
+
+  it('pinch: 2→1 pointers → remaining finger drags from its current position', () => {
+    const { getCanvas, getVp } = makeHarness(true)
+    const canvas = getCanvas()!
+    const vp = getVp()
+
+    const dispatch = (type: string, id: number, x: number, y: number) => {
+      const e = new MouseEvent(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(e, 'clientX', { value: x, configurable: true })
+      Object.defineProperty(e, 'clientY', { value: y, configurable: true })
+      Object.defineProperty(e, 'pointerId', { value: id, configurable: true })
+      act(() => { canvas.dispatchEvent(e) })
+    }
+
+    // Pinch: two fingers down, then lift one. The remaining finger should
+    // become a drag anchor — a subsequent pointermove must NOT be treated as
+    // a delta from the (stale) drag's `lastX/Y` left over from before pinch.
+    dispatch('pointerdown', 1, 150, 200)
+    dispatch('pointerdown', 2, 250, 200)
+    dispatch('pointermove', 1, 100, 200) // spread
+    dispatch('pointermove', 2, 300, 200) // spread
+
+    const panAfterPinch = { ...vp.panRef.current }
+
+    // Lift finger 2 — finger 1 is currently at (100, 200).
+    dispatch('pointerup', 2, 300, 200)
+
+    // Now drag finger 1 from (100, 200) → (110, 210). The delta is (+10, +10).
+    dispatch('pointermove', 1, 110, 210)
+    expect(vp.panRef.current.x).toBeCloseTo(panAfterPinch.x + 10, 5)
+    expect(vp.panRef.current.y).toBeCloseTo(panAfterPinch.y + 10, 5)
+  })
+
+  it('pinch: dist=0 (two fingers exactly on top of each other) is a no-op', () => {
+    const { getCanvas, getVp } = makeHarness(true)
+    const canvas = getCanvas()!
+    const vp = getVp()
+
+    const dispatch = (type: string, id: number, x: number, y: number) => {
+      const e = new MouseEvent(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(e, 'clientX', { value: x, configurable: true })
+      Object.defineProperty(e, 'clientY', { value: y, configurable: true })
+      Object.defineProperty(e, 'pointerId', { value: id, configurable: true })
+      act(() => { canvas.dispatchEvent(e) })
+    }
+
+    // Both pointers down at the exact same coordinate — dist = 0.
+    // The hook must guard against the divide-by-zero (`factor = m.dist / startDist`)
+    // and leave pan/zoom untouched.
+    dispatch('pointerdown', 1, 200, 200)
+    dispatch('pointerdown', 2, 200, 200)
+    dispatch('pointermove', 1, 200, 200)
+    dispatch('pointermove', 2, 200, 200)
+
+    expect(vp.panRef.current).toEqual({ x: 0, y: 0 })
+    expect(vp.zoomRef.current).toBe(1)
   })
 })
 

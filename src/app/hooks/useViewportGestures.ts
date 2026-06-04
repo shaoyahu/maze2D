@@ -56,7 +56,8 @@ export function useViewportGestures(opts: { enabled: boolean }): ViewportGesture
   // position when events arrive interleaved. Clamping is delegated to the
   // redraw path (`MazeCanvas.redraw` calls `clampPan` on read), so this
   // handler stays free of store / layout / canvas-size knowledge (except
-  // for the canvas size needed by `zoomAroundPoint` to anchor the zoom).
+  // for the canvas size needed by `zoomAroundPoint` to anchor the zoom,
+  // which is sampled once on pinch-start to avoid per-move layout thrash).
   useEffect(() => {
     if (!opts.enabled) return
     const canvas = canvasRef.current
@@ -67,11 +68,18 @@ export function useViewportGestures(opts: { enabled: boolean }): ViewportGesture
     // Drag state (only when 1 active pointer).
     let lastX = 0
     let lastY = 0
-    // Pinch state (only when 2 active pointers).
+    // Pinch state (only when 2 active pointers). `startCanvasSize` is
+    // sampled once on pinch start to avoid a forced layout on every 60-120Hz
+    // pointermove (`getBoundingClientRect()` is a layout-thrashing call).
+    // Trade-off: if the canvas resizes mid-pinch, the gesture keeps using
+    // the size from pinch-start until pointerup. A pinch typically lasts
+    // ~200ms, and the canvas only resizes on window resize (which does not
+    // interleave with pointermove), so this is safe in practice.
     let startDist = 0
     let startMid: { x: number; y: number } | null = null
     let startPan: { x: number; y: number } = { x: 0, y: 0 }
     let startZoom = 1
+    let startCanvasSize: { width: number; height: number } = { width: 1, height: 1 }
 
     const mid = (): { x: number; y: number; dist: number } | null => {
       if (pointers.size < 2) return null
@@ -98,6 +106,10 @@ export function useViewportGestures(opts: { enabled: boolean }): ViewportGesture
         startMid = { x: m.x, y: m.y }
         startPan = { x: panRef.current.x, y: panRef.current.y }
         startZoom = zoomRef.current
+        // Sample the canvas size once per pinch — see comment on
+        // `startCanvasSize` above for the trade-off.
+        const rect = canvas.getBoundingClientRect()
+        startCanvasSize = { width: rect.width || 1, height: rect.height || 1 }
       }
       e.preventDefault()
     }
@@ -121,14 +133,11 @@ export function useViewportGestures(opts: { enabled: boolean }): ViewportGesture
         const rawZoom = startZoom * factor
         const newZoom = clampZoom(rawZoom, MIN_ZOOM, MAX_ZOOM)
         const effective = newZoom / startZoom
-        const rect = canvas.getBoundingClientRect()
-        const cw = rect.width || 1
-        const ch = rect.height || 1
         const result = zoomAroundPoint(
           { pan: startPan, zoom: startZoom },
           startMid,
           effective,
-          { width: cw, height: ch },
+          startCanvasSize,
         )
         panRef.current = result.pan
         zoomRef.current = result.zoom
