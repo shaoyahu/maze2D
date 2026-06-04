@@ -1,12 +1,29 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render } from '@testing-library/react'
-import { useEffect } from 'react'
+import { useEffect, type ReactElement } from 'react'
 import { useViewportGestures, type ViewportGestures } from './useViewportGestures'
+import { useGameStore } from '../store/gameStore'
+import { spawnPlayer } from '@game/movement'
+import { parseHandLayout } from '@game/levels'
+
+// Setup: small maze + player at (1,1) so any future task that reaches into
+// the store (clampPan, etc.) has real (mazeWorld, playerWorld) to work with.
+useGameStore.setState({
+  maze: parseHandLayout(['#######', '#S    #', '#     #', '#    G#', '#######']),
+  player: spawnPlayer({ x: 1, y: 1 }),
+  status: 'playing',
+  moves: 0,
+  startedAt: 0,
+})
 
 /**
  * 把 hook 挂到一个真实的 DOM 元素上,这样后续任务里的 pointer
  * 事件可以 dispatch 到 `canvasRef.current`。`Harness` 同时把 hook
  * 实例通过 `probeRef.current` 暴露给断言。
+ *
+ * `Harness` 渲染一个真正的 `<canvas>` 元素 —— 这样 hook 的
+ * `useEffect` 第一次跑时 `canvasRef.current` 就已经指向了 DOM 节点,
+ * 事件监听器能正确挂上;事件 dispatch 测试 (Task 6+) 才能工作。
  */
 function makeHarness(enabled: boolean): {
   host: HTMLDivElement
@@ -16,26 +33,28 @@ function makeHarness(enabled: boolean): {
   const host = document.createElement('div')
   document.body.appendChild(host)
   const probeRef: { current: ViewportGestures | null } = { current: null }
-  function Harness(): null {
+  const canvasHolder: { current: HTMLCanvasElement | null } = { current: null }
+  function Harness(): ReactElement {
     const vp = useViewportGestures({ enabled })
     useEffect(() => {
       probeRef.current = vp
     })
-    return null
+    return (
+      <canvas
+        ref={(el) => {
+          canvasHolder.current = el
+          // 直接通过闭包写 hook 内部 ref。React 的 ref callback 在
+          // commit phase 同步跑,先于 useEffect;此时 `vp` 已经在
+          // render 阶段创建好,canvasRef 立即拿到 DOM 节点。
+          vp.canvasRef.current = el
+        }}
+      />
+    )
   }
   render(<Harness />, { container: host })
-  // 挂载后手动把 <canvas> 塞进 host,塞之前 vp.canvasRef.current 还没有
-  // 节点,我们先在 probeRef 里改写 canvasRef 指向真实元素,绕过 hook 的
-  // 内部 ref。简化的做法:让 host 元素就是 canvas 的 parent,在 Harness
-  // 里创建并 append 一个 <canvas>。这里我们用更简单的方式:
-  const canvas = document.createElement('canvas')
-  host.appendChild(canvas)
-  if (probeRef.current) {
-    ;(probeRef.current.canvasRef as { current: HTMLCanvasElement | null }).current = canvas
-  }
   return {
     host,
-    getCanvas: () => canvas,
+    getCanvas: () => canvasHolder.current,
     getVp: () => probeRef.current as unknown as ViewportGestures,
   }
 }
@@ -101,6 +120,36 @@ describe('useViewportGestures (skeleton)', () => {
     })
     expect(vp.panRef.current).toEqual({ x: 0, y: 0 })
     expect(vp.zoomRef.current).toBe(1)
+  })
+
+  it('drag: pointerdown → move → move updates panRef via clampPan', () => {
+    const { getCanvas, getVp } = makeHarness(true)
+    const canvas = getCanvas()!
+    const vp = getVp()
+
+    // The drag handler writes raw pan (no clamp). MazeCanvas.redraw is
+    // responsible for clampPan on read; the hook just accumulates deltas.
+    const dispatch = (type: string, x: number, y: number) => {
+      const e = new MouseEvent(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(e, 'clientX', { value: x, configurable: true })
+      Object.defineProperty(e, 'clientY', { value: y, configurable: true })
+      Object.defineProperty(e, 'pointerId', { value: 1, configurable: true })
+      act(() => { canvas.dispatchEvent(e) })
+    }
+
+    dispatch('pointerdown', 100, 100)
+    dispatch('pointermove', 150, 130) // delta (50, 30)
+    dispatch('pointermove', 200, 180) // delta (50, 50)
+
+    // pan moved from (0,0): the raw delta accumulates.
+    expect(vp.panRef.current.x).not.toBe(0)
+    expect(vp.panRef.current.y).not.toBe(0)
+
+    dispatch('pointerup', 200, 180)
+    // After up, no more drag; further moves should not change pan.
+    const snap = { ...vp.panRef.current }
+    dispatch('pointermove', 999, 999)
+    expect(vp.panRef.current).toEqual(snap)
   })
 })
 

@@ -50,9 +50,53 @@ export function useViewportGestures(opts: { enabled: boolean }): ViewportGesture
     panRef.current = { x: 0, y: 0 }
   }, [])
 
-  // placeholder for the gesture state machine; populated in later tasks
+  // Single-pointer drag: pointerdown → pointermove updates `panRef.current`
+  // by accumulating raw (clientX, clientY) deltas. Clamping is delegated
+  // to the redraw path (`MazeCanvas.redraw` calls `clampPan` on read),
+  // so this handler stays free of store / layout / canvas-size knowledge.
   useEffect(() => {
-    // intentionally empty in this task
+    if (!opts.enabled) return
+    const canvas = canvasRef.current
+    if (!canvas) return
+
+    let activePointer: number | null = null
+    let lastX = 0
+    let lastY = 0
+    const onDown = (e: PointerEvent): void => {
+      if (activePointer !== null) return
+      activePointer = e.pointerId
+      lastX = e.clientX
+      lastY = e.clientY
+      try { canvas.setPointerCapture(e.pointerId) } catch { /* jsdom: not implemented */ }
+      e.preventDefault()
+    }
+    const onMove = (e: PointerEvent): void => {
+      if (e.pointerId !== activePointer) return
+      const dx = e.clientX - lastX
+      const dy = e.clientY - lastY
+      lastX = e.clientX
+      lastY = e.clientY
+      panRef.current = {
+        x: panRef.current.x + dx,
+        y: panRef.current.y + dy,
+      }
+    }
+    const onUp = (e: PointerEvent): void => {
+      if (e.pointerId !== activePointer) return
+      activePointer = null
+      try { canvas.releasePointerCapture(e.pointerId) } catch { /* jsdom */ }
+    }
+
+    canvas.addEventListener('pointerdown', onDown)
+    canvas.addEventListener('pointermove', onMove)
+    canvas.addEventListener('pointerup', onUp)
+    canvas.addEventListener('pointercancel', onUp)
+    return () => {
+      canvas.removeEventListener('pointerdown', onDown)
+      canvas.removeEventListener('pointermove', onMove)
+      canvas.removeEventListener('pointerup', onUp)
+      canvas.removeEventListener('pointercancel', onUp)
+    }
   }, [opts.enabled])
 
   return { canvasRef, panRef, zoomRef, setZoom, recenter, resetPan }
