@@ -241,6 +241,61 @@ describe('useViewportGestures (skeleton)', () => {
     expect(vp.panRef.current).toEqual({ x: 0, y: 0 })
     expect(vp.zoomRef.current).toBe(1)
   })
+
+  it('dblclick on canvas calls recenter (pan=0, zoom=1)', () => {
+    const { getCanvas, getVp } = makeHarness(true)
+    const canvas = getCanvas()!
+    const vp = getVp()
+
+    act(() => {
+      vp.panRef.current = { x: 50, y: 60 }
+      vp.zoomRef.current = 1.7
+    })
+
+    const e = new MouseEvent('dblclick', { bubbles: true, cancelable: true })
+    act(() => { canvas.dispatchEvent(e) })
+
+    expect(vp.panRef.current).toEqual({ x: 0, y: 0 })
+    expect(vp.zoomRef.current).toBe(1)
+  })
+
+  it('wheel on canvas changes zoom and adjusts pan via zoomAroundPoint', () => {
+    const { getCanvas, getVp } = makeHarness(true)
+    const canvas = getCanvas()!
+    const vp = getVp()
+    // Mock getBoundingClientRect so the hook has a canvas size.
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({
+      x: 0, y: 0, left: 0, top: 0, right: 400, bottom: 800,
+      width: 400, height: 800, toJSON: () => ({}),
+    } as DOMRect)
+
+    const dispatch = (deltaY: number, x: number, y: number) => {
+      const e = new WheelEvent('wheel', {
+        bubbles: true, cancelable: true, deltaY, clientX: x, clientY: y,
+      })
+      act(() => { canvas.dispatchEvent(e) })
+    }
+
+    dispatch(-100, 200, 400) // zoom in
+    expect(vp.zoomRef.current).toBeGreaterThan(1)
+
+    dispatch(+200, 200, 400) // zoom out
+    // 2x delta → still clamped to >= 0.5
+    expect(vp.zoomRef.current).toBeLessThanOrEqual(3)
+    expect(vp.zoomRef.current).toBeGreaterThanOrEqual(0.5)
+  })
+
+  it('enabled: false → no dblclick or wheel listeners fire (refs unchanged)', () => {
+    const { getCanvas, getVp } = makeHarness(false)
+    const canvas = getCanvas()!
+    const vp = getVp()
+    act(() => {
+      canvas.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+      canvas.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: -100 }))
+    })
+    expect(vp.panRef.current).toEqual({ x: 0, y: 0 })
+    expect(vp.zoomRef.current).toBe(1)
+  })
 })
 
 // re-export the helper for the test signature expected above

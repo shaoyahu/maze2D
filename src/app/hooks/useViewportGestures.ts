@@ -161,11 +161,37 @@ export function useViewportGestures(opts: { enabled: boolean }): ViewportGesture
     canvas.addEventListener('pointermove', onMove)
     canvas.addEventListener('pointerup', onUp)
     canvas.addEventListener('pointercancel', onUp)
+
+    const onDblClick = (): void => {
+      panRef.current = { x: 0, y: 0 }
+      zoomRef.current = 1
+    }
+
+    const onWheel = (e: WheelEvent): void => {
+      e.preventDefault()
+      const factor = Math.exp(-e.deltaY * 0.01)
+      const newZoom = clampZoom(zoomRef.current * factor, MIN_ZOOM, MAX_ZOOM)
+      const effective = newZoom / zoomRef.current
+      const rect = canvas.getBoundingClientRect()
+      const result = zoomAroundPoint(
+        { pan: { x: panRef.current.x, y: panRef.current.y }, zoom: zoomRef.current },
+        { x: e.clientX, y: e.clientY },
+        effective,
+        { width: rect.width || 1, height: rect.height || 1 },
+      )
+      panRef.current = result.pan
+      zoomRef.current = result.zoom
+    }
+
+    canvas.addEventListener('dblclick', onDblClick)
+    canvas.addEventListener('wheel', onWheel, { passive: false })
     return () => {
       canvas.removeEventListener('pointerdown', onDown)
       canvas.removeEventListener('pointermove', onMove)
       canvas.removeEventListener('pointerup', onUp)
       canvas.removeEventListener('pointercancel', onUp)
+      canvas.removeEventListener('dblclick', onDblClick)
+      canvas.removeEventListener('wheel', onWheel)
     }
   }, [opts.enabled])
 
