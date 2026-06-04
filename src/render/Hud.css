@@ -1,11 +1,10 @@
 /*
- * Top-of-screen HUD. `position: fixed` so it floats above the
- * canvas without disturbing its flex centering. The HUD's z-index
- * is higher than the joystick's so the dropdown menus overlap it
- * correctly when opened.
+ * 屏幕顶部的 HUD。`position: fixed` 让它浮在画布之上而不打乱
+ * 画布的 flex 居中。HUD 的 z-index 高于摇杆，这样下拉菜单打开
+ * 时能正确盖住它。
  *
- * Theme variables come from index.css so light / dark both work
- * without overrides here.
+ * 主题变量来自 index.css，所以明 / 暗两种主题在这里都不用
+ * 覆写。
  */
 .hud {
   position: fixed;
@@ -61,14 +60,16 @@
   padding: 4px 8px;
   font-size: 13px;
   font-family: inherit;
+  /* 44px 是 WCAG / Apple HIG 的最小可点击目标尺寸。我们用
+   * min-height，这样原生 `<select>`（在 iOS Safari 上会塌到
+   * ~32px）和窄按钮在手机上都能点得准。上面这条共享规则同时
+   * 作用于 select 和 button。 */
+  min-height: 44px;
 }
 
 .hud-btn {
   cursor: pointer;
   padding: 6px 12px;
-  /* 44px is the WCAG / Apple HIG minimum touch target. We use
-   * min-height so narrow buttons still feel tappable on phones. */
-  min-height: 44px;
   transition: background 80ms ease;
 }
 
@@ -88,6 +89,19 @@
   line-height: 1;
 }
 
+.hud-zoom {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hud-zoom .hud-btn {
+  min-width: 44px;
+  padding: 6px 8px;
+  font-size: 16px;
+  line-height: 1;
+}
+
 .hud-moves {
   font-variant-numeric: tabular-nums;
   color: var(--text-h);
@@ -96,8 +110,8 @@
   font-size: 13px;
 }
 
-/* Smaller screens — stack the algorithm/size pair and the
- * button group, shrink the field labels. */
+/* 小屏 —— 把算法/尺寸那一组和按钮组分开堆叠，藏掉字段标签
+ * 节省横向空间。 */
 @media (max-width: 480px) {
   .hud {
     flex-wrap: wrap;

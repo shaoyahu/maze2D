@@ -1,38 +1,35 @@
 /**
- * The top-of-screen HUD: level picker, algorithm picker, size
- * picker, move counter, "Reset" / "New maze" buttons, and a
- * theme toggle.
+ * 屏幕顶部的 HUD：关卡选择、算法选择、尺寸选择、步数计数、
+ * "Reset" / "New maze" 按钮，以及主题切换。
  *
- * The HUD is purely a view over `useSettings` + the props it's
- * given (`onNewMaze`, `onReset`, `moves`). It does not own any
- * state of its own — the settings store is the single source of
- * truth for algorithm/theme/gridSize/level.
+ * HUD 只是 `useSettings` + 给它的 props（`onNewMaze`、`onReset`、
+ * `moves`）的一个视图。它自己不持有任何状态 —— 设置 store 是
+ * 算法 / 主题 / gridSize / 关卡的唯一真相源。
  *
- * Algorithm + size are only meaningful in `procedural` mode, so
- * they collapse out for any other level — keeps the toolbar from
- * getting noisy on a hand-designed or endless run.
+ * 算法 + 尺寸只在 `procedural` 模式里有意义，所以其他关卡下会
+ * 自动隐去 —— 避免在手工设计或无尽模式下让工具栏过于嘈杂。
  */
 import { useSettings, GRID_SIZES } from '../app/store/settingsStore'
-import { ALGO_LABELS, GENERATORS } from '../game/registry'
-import { LEVELS } from '../game/levels'
-import type { AlgoId } from '../game/types'
-import type { LevelId } from '../game/levels'
+import { ALGO_LABELS, GENERATORS } from '@game/registry'
+import { LEVELS } from '@game/levels'
+import type { AlgoId } from '@game/types'
+import type { LevelId } from '@game/levels'
 import type { GridSizeId, Theme } from '../app/store/settings'
 import './Hud.css'
 
 export interface HudProps {
-  /** Regenerate a maze with a new random seed (same algorithm/size). */
+  /** 用新随机种子重新生成迷宫（算法 / 尺寸不变）。 */
   onNewMaze: () => void
-  /** Reset the player to the start of the current maze. */
+  /** 把玩家重置到当前迷宫的起点。 */
   onReset: () => void
-  /** Live move count from the game store. */
+  /** 来自 game store 的实时步数。 */
   moves: number
-}
-
-const THEME_NEXT: Readonly<Record<Theme, Theme>> = {
-  auto: 'light',
-  light: 'dark',
-  dark: 'auto',
+  /** HUD 放大按钮:userZoom *= 1.25。 */
+  onZoomIn: () => void
+  /** HUD 缩小按钮:userZoom /= 1.25。 */
+  onZoomOut: () => void
+  /** HUD 回中按钮:pan → 0,zoom → 1。 */
+  onRecenter: () => void
 }
 
 const THEME_ICON: Readonly<Record<Theme, string>> = {
@@ -42,12 +39,34 @@ const THEME_ICON: Readonly<Record<Theme, string>> = {
 }
 
 const THEME_LABEL: Readonly<Record<Theme, string>> = {
-  auto: 'Theme: auto (follow system)',
-  light: 'Theme: light',
-  dark: 'Theme: dark',
+  auto: '主题：跟随系统',
+  light: '主题：浅色',
+  dark: '主题：深色',
 }
 
-export function Hud({ onNewMaze, onReset, moves }: HudProps) {
+/**
+ * 计算"点一下"应该去到的下一档主题。
+ *
+ * 规则:始终切到**视觉上**相反的那档,这样每次点击都一定有可见
+ * 变化。如果当前是 `auto`,就读一下系统现在显示的是浅还是深,
+ * 然后跳到反面;之后就在 `light ↔ dark` 之间翻转。
+ *
+ * 之所以不再把 `auto` 放进循环里:`auto` 和 `light`(或 `auto` 和
+ * `dark`)在系统偏好已经匹配时视觉上完全一样,会出现"点了一下
+ * 却看不到变化"的迷惑体验。
+ */
+function nextTheme(current: Theme): Theme {
+  if (current === 'dark') return 'light'
+  if (current === 'light') return 'dark'
+  // current === 'auto':按系统当前显示的反面跳
+  const systemDark =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches
+  return systemDark ? 'light' : 'dark'
+}
+
+export function Hud({ onNewMaze, onReset, moves, onZoomIn, onZoomOut, onRecenter }: HudProps) {
   const algorithm = useSettings((s) => s.algorithm)
   const theme = useSettings((s) => s.theme)
   const gridSize = useSettings((s) => s.gridSize)
@@ -60,15 +79,15 @@ export function Hud({ onNewMaze, onReset, moves }: HudProps) {
   const showProceduralControls = level === 'procedural'
 
   return (
-    <div className="hud" role="toolbar" aria-label="Maze controls">
+    <div className="hud" role="toolbar" aria-label="迷宫控制">
       <div className="hud-group">
         <label className="hud-field">
-          <span className="hud-field-label">Level</span>
+          <span className="hud-field-label">关卡</span>
           <select
             className="hud-select"
             value={level}
             onChange={(e) => setLevel(e.target.value as LevelId)}
-            aria-label="Level"
+            aria-label="关卡"
           >
             {LEVELS.map((l) => (
               <option key={l.id} value={l.id}>
@@ -80,12 +99,12 @@ export function Hud({ onNewMaze, onReset, moves }: HudProps) {
         {showProceduralControls && (
           <>
             <label className="hud-field">
-              <span className="hud-field-label">Algorithm</span>
+              <span className="hud-field-label">算法</span>
               <select
                 className="hud-select"
                 value={algorithm}
                 onChange={(e) => setAlgorithm(e.target.value as AlgoId)}
-                aria-label="Generation algorithm"
+                aria-label="生成算法"
               >
                 {(Object.keys(GENERATORS) as AlgoId[]).map((id) => (
                   <option key={id} value={id}>
@@ -95,12 +114,12 @@ export function Hud({ onNewMaze, onReset, moves }: HudProps) {
               </select>
             </label>
             <label className="hud-field">
-              <span className="hud-field-label">Size</span>
+              <span className="hud-field-label">尺寸</span>
               <select
                 className="hud-select"
                 value={gridSize}
                 onChange={(e) => setGridSize(e.target.value as GridSizeId)}
-                aria-label="Grid size"
+                aria-label="网格尺寸"
               >
                 {(Object.keys(GRID_SIZES) as GridSizeId[]).map((g) => (
                   <option key={g} value={g}>
@@ -114,17 +133,22 @@ export function Hud({ onNewMaze, onReset, moves }: HudProps) {
       </div>
       <div className="hud-group hud-group-end">
         <span className="hud-moves" aria-live="polite">
-          {moves} move{moves === 1 ? '' : 's'}
+          {moves} 步
         </span>
+        <div className="hud-zoom" role="group" aria-label="视口">
+          <button className="hud-btn" onClick={onZoomOut} type="button" aria-label="缩小">−</button>
+          <button className="hud-btn" onClick={onRecenter} type="button" aria-label="回中">◎</button>
+          <button className="hud-btn" onClick={onZoomIn} type="button" aria-label="放大">＋</button>
+        </div>
         <button className="hud-btn" onClick={onReset} type="button">
-          Reset
+          重新开始
         </button>
         <button className="hud-btn" onClick={onNewMaze} type="button">
-          New maze
+          新迷宫
         </button>
         <button
           className="hud-btn hud-theme"
-          onClick={() => setTheme(THEME_NEXT[theme])}
+          onClick={() => setTheme(nextTheme(theme))}
           type="button"
           aria-label={THEME_LABEL[theme]}
           title={THEME_LABEL[theme]}
