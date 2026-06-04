@@ -14,7 +14,7 @@
  * 也不挂任何事件。
  */
 import { useCallback, useEffect, useRef, type RefObject } from 'react'
-import { MIN_ZOOM, MAX_ZOOM, clampZoom } from '../../render/viewport'
+import { MIN_ZOOM, MAX_ZOOM, clampZoom, zoomAroundPoint } from '../../render/viewport'
 
 export interface ViewportGestures {
   /** Hook 自己持有的 canvas ref —— App 把它传给 MazeCanvas。 */
@@ -50,40 +50,101 @@ export function useViewportGestures(opts: { enabled: boolean }): ViewportGesture
     panRef.current = { x: 0, y: 0 }
   }, [])
 
-  // Single-pointer drag: pointerdown → pointermove updates `panRef.current`
-  // by accumulating raw (clientX, clientY) deltas. Clamping is delegated
-  // to the redraw path (`MazeCanvas.redraw` calls `clampPan` on read),
-  // so this handler stays free of store / layout / canvas-size knowledge.
+  // Pointer-driven viewport gestures: 1 finger = drag, 2 fingers = pinch zoom.
+  // All current pointers on the canvas are tracked in a Map so the 2-pointer
+  // branch can compute midpoint + distance without losing either finger's
+  // position when events arrive interleaved. Clamping is delegated to the
+  // redraw path (`MazeCanvas.redraw` calls `clampPan` on read), so this
+  // handler stays free of store / layout / canvas-size knowledge (except
+  // for the canvas size needed by `zoomAroundPoint` to anchor the zoom).
   useEffect(() => {
     if (!opts.enabled) return
     const canvas = canvasRef.current
     if (!canvas) return
 
-    let activePointer: number | null = null
+    // All current pointers on the canvas, keyed by pointerId.
+    const pointers = new Map<number, { x: number; y: number }>()
+    // Drag state (only when 1 active pointer).
     let lastX = 0
     let lastY = 0
+    // Pinch state (only when 2 active pointers).
+    let startDist = 0
+    let startMid: { x: number; y: number } | null = null
+    let startPan: { x: number; y: number } = { x: 0, y: 0 }
+    let startZoom = 1
+
+    const mid = (): { x: number; y: number; dist: number } | null => {
+      if (pointers.size < 2) return null
+      const pts = [...pointers.values()]
+      const dx = pts[0]!.x - pts[1]!.x
+      const dy = pts[0]!.y - pts[1]!.y
+      return {
+        x: (pts[0]!.x + pts[1]!.x) / 2,
+        y: (pts[0]!.y + pts[1]!.y) / 2,
+        dist: Math.hypot(dx, dy),
+      }
+    }
+
     const onDown = (e: PointerEvent): void => {
-      if (activePointer !== null) return
-      activePointer = e.pointerId
-      lastX = e.clientX
-      lastY = e.clientY
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
       try { canvas.setPointerCapture(e.pointerId) } catch { /* jsdom: not implemented */ }
+      if (pointers.size === 1) {
+        lastX = e.clientX
+        lastY = e.clientY
+      } else if (pointers.size === 2) {
+        const m = mid()
+        if (!m || m.dist === 0) return
+        startDist = m.dist
+        startMid = { x: m.x, y: m.y }
+        startPan = { x: panRef.current.x, y: panRef.current.y }
+        startZoom = zoomRef.current
+      }
       e.preventDefault()
     }
     const onMove = (e: PointerEvent): void => {
-      if (e.pointerId !== activePointer) return
-      const dx = e.clientX - lastX
-      const dy = e.clientY - lastY
-      lastX = e.clientX
-      lastY = e.clientY
-      panRef.current = {
-        x: panRef.current.x + dx,
-        y: panRef.current.y + dy,
+      if (!pointers.has(e.pointerId)) return
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+
+      if (pointers.size === 1) {
+        const dx = e.clientX - lastX
+        const dy = e.clientY - lastY
+        lastX = e.clientX
+        lastY = e.clientY
+        panRef.current = {
+          x: panRef.current.x + dx,
+          y: panRef.current.y + dy,
+        }
+      } else if (pointers.size === 2 && startMid) {
+        const m = mid()
+        if (!m || m.dist === 0) return
+        const factor = m.dist / startDist
+        const rawZoom = startZoom * factor
+        const newZoom = clampZoom(rawZoom, MIN_ZOOM, MAX_ZOOM)
+        const effective = newZoom / startZoom
+        const rect = canvas.getBoundingClientRect()
+        const cw = rect.width || 1
+        const ch = rect.height || 1
+        const result = zoomAroundPoint(
+          { pan: startPan, zoom: startZoom },
+          startMid,
+          effective,
+          { width: cw, height: ch },
+        )
+        panRef.current = result.pan
+        zoomRef.current = result.zoom
       }
     }
     const onUp = (e: PointerEvent): void => {
-      if (e.pointerId !== activePointer) return
-      activePointer = null
+      pointers.delete(e.pointerId)
+      if (pointers.size === 1) {
+        // pinch ended; re-anchor the drag with the remaining pointer
+        const p = [...pointers.values()][0]!
+        lastX = p.x
+        lastY = p.y
+        startMid = null
+      } else if (pointers.size === 0) {
+        startMid = null
+      }
       try { canvas.releasePointerCapture(e.pointerId) } catch { /* jsdom */ }
     }
 
