@@ -434,6 +434,46 @@ describe('MazeCanvas camera transform (mobile + cameraEnabled)', () => {
     // 修复后:相机模式走 drawMaze,drawImage 不被调用
     expect(ctx.drawImage).not.toHaveBeenCalled()
   })
+
+  // 契约:zoomRef.current 必须作为乘子进入相机变换的 scale,不能只
+  // 用 baseZoom。我们这条直接用 setTransform 的 scale 值反解:
+  //   scale = baseZoom * userZoom = 1.0025 * 2 ≈ 2.005。
+  // 任何把 zoomRef 漏接的回归会让 scale 退到 1.0025,这条会失败。
+  it('zoomRef.current multiplies baseZoom in the camera transform scale', () => {
+    mockCanvasSize(400, 800)
+    const ctx = makeMockContext()
+    HTMLCanvasElement.prototype.getContext = vi.fn().mockReturnValue(ctx)
+    const ref = createRef<MazeCanvasHandle>()
+    const refs = makeRefs()
+
+    act(() => {
+      useGameStore.getState().setMaze(PAN_MAZE)
+    })
+    render(
+      <MazeCanvas
+        ref={ref}
+        canvasRef={refs.canvasRef}
+        panRef={refs.panRef}
+        zoomRef={refs.zoomRef}
+        maze={PAN_MAZE}
+        theme={DARK_THEME}
+        viewportMode="mobile"
+      />,
+    )
+    refs.canvasRef.current = document.querySelector('canvas') as HTMLCanvasElement
+
+    act(() => {
+      refs.zoomRef.current = 2
+    })
+
+    act(() => {
+      ref.current?.redraw(() => {})
+    })
+
+    const last = ctx.setTransform.mock.calls.at(-1) as number[]
+    expect(last[0]).toBeCloseTo(2.005, 2)
+    expect(last[3]).toBeCloseTo(2.005, 2)
+  })
 })
 
 describe('MazeCanvas prop-driven (canvasRef / panRef / zoomRef)', () => {
