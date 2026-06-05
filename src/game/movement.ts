@@ -1,20 +1,18 @@
 /**
- * Pure movement kernel.
+ * 纯移动内核。
  *
- * The store wraps these functions in immutable updates and the
- * renderer reads their outputs. There is no React, no DOM, no Canvas
- * in this file — every function is a plain `(input) -> output` that
- * the property tests can drive directly.
+ * Store 用不可变更新包裹这些函数，渲染器读取它们的输出。本文件不依赖
+ * React、DOM 或 Canvas —— 每个函数都是纯粹的 `(输入) -> 输出`，可被
+ * 属性测试直接驱动。
  *
- * Concurrency model: "one move in flight at a time." `attemptMove`
- * refuses to start a new move while a tween is active. This is what
- * makes "rapid tapping doesn't pass through walls" a property of
- * the kernel, not of the input layer.
+ * 并发模型："同一时刻只有一次移动在进行"。`attemptMove` 在补间活跃
+ * 期间拒绝启动新一次移动。这就是「快速点击不会穿墙」成为内核性质、
+ * 而非输入层启发式的原因。
  */
 import { type Cell, type Direction, type Maze, type Player, DIR_VEC } from './types'
-import { hasWall } from './grid'
+import { hasWall, inBounds } from './grid'
 
-/** Seconds to traverse one cell. Tuned to feel snappy on 60Hz displays. */
+/** 走一格所用的秒数。调过这个值使其在 60Hz 屏幕上感觉利落。 */
 export const PLAYER_TWEEN_DURATION = 0.12
 
 export type MoveResult =
@@ -23,14 +21,20 @@ export type MoveResult =
   | { readonly kind: 'won'; readonly to: Cell }
 
 /**
- * Try to step one cell in `dir` from `from`. Returns a structured
- * result so the caller can update state, play a "bump" sound, etc.
+ * 尝试从 `from` 朝 `dir` 走一格。返回结构化结果，调用方据此更新状态、
+ * 播放 "撞墙" 音效等等。
  *
- *   - `'moved'`: the wall is open, the player is now at `to`.
- *   - `'blocked'`: there's a wall, the player doesn't move.
- *   - `'won'`: the move would land on the goal cell.
+ *   - `'moved'`：墙已打通，玩家已到达 `to`。
+ *   - `'blocked'`：墙存在，玩家不移动。
+ *   - `'won'`：这一步会落在终点格上。
  */
 export function attemptMove(maze: Maze, from: Cell, dir: Direction): MoveResult {
+  // `from` 越界时 `hasWall` 会读到 `undefined`、误判无墙并返回带越
+  // 界 `to` 的 `'moved'`。在源头拒绝，让调用方不需要自己先
+  // 校验 —— 这是 kernel 自我保护，而非运行时条件。
+  if (!inBounds(maze.width, maze.height, from.x, from.y)) {
+    return { kind: 'blocked' }
+  }
   if (hasWall(maze.cellWalls, maze.width, from, dir)) {
     return { kind: 'blocked' }
   }
@@ -43,12 +47,11 @@ export function attemptMove(maze: Maze, from: Cell, dir: Direction): MoveResult 
 }
 
 /**
- * Start a tween from `from` to `to`. The returned object is owned
- * by the new `Player`; the caller should not mutate it.
+ * 启动从 `from` 到 `to` 的补间。返回的对象归新 `Player` 所有，调用方
+ * 不应修改它。
  *
- * `duration` is in seconds. Pass `0` to skip the animation
- * entirely (the player snaps to `to` on the next step); this is
- * what `prefers-reduced-motion` users get.
+ * `duration` 单位是秒。传 `0` 即可完全跳过动画（玩家在下一步瞬移到 `to`），
+ * 这就是 `prefers-reduced-motion` 用户得到的体验。
  */
 export function startTween(
   from: Cell,
@@ -59,14 +62,12 @@ export function startTween(
 }
 
 /**
- * Advance the player's tween by `dt` seconds. If the tween
- * completes during this step, it is cleared and `cell` snaps to
- * the destination. Returns a *new* player object; the input is
- * never mutated.
+ * 把玩家的补间推进 `dt` 秒。若补间在这一步内完成，则清空它并把
+ * `cell` 吸附到目的地。返回的是**新的** player 对象；输入永远不会被
+ * 修改。
  *
- * A tween with `duration <= 0` is treated as already finished
- * and snaps on the very next call — that's the
- * `prefers-reduced-motion` path.
+ * `duration <= 0` 的补间视为已结束，下一次调用直接吸附 —— 即
+ * `prefers-reduced-motion` 走的路径。
  */
 export function stepTween(player: Player, dt: number): Player {
   if (!player.tween) return player
@@ -99,7 +100,7 @@ export function stepTween(player: Player, dt: number): Player {
   }
 }
 
-/** A fresh player positioned at `start`, facing south. */
+/** 一个处于 `start`、朝南的全新玩家。 */
 export function spawnPlayer(start: Cell): Player {
   return {
     cell: { x: start.x, y: start.y },
