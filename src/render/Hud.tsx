@@ -14,7 +14,8 @@ import { ALGO_LABELS, GENERATORS } from '@game/registry'
 import { LEVELS } from '@game/levels'
 import type { AlgoId } from '@game/types'
 import type { LevelId } from '@game/levels'
-import type { GridSizeId, Theme } from '../app/store/settings'
+import type { GridSizeId, Theme, MoveMode } from '../app/store/settings'
+import type { ViewportMode } from '../app/hooks/useViewportMode'
 import './Hud.css'
 
 export interface HudProps {
@@ -30,6 +31,17 @@ export interface HudProps {
   onZoomOut: () => void
   /** HUD 回中按钮:pan → 0,zoom → 1。 */
   onRecenter: () => void
+  /** 当前视口模式:仅在 mobile 时显示移动方式切换按钮。 */
+  viewportMode: ViewportMode
+}
+
+const MOVE_ICON: Readonly<Record<MoveMode, string>> = {
+  joystick: '🎮',
+  keys: '⌨',
+}
+const MOVE_LABEL: Readonly<Record<MoveMode, string>> = {
+  joystick: '移动方式:摇杆(点击切换为方向键)',
+  keys: '移动方式:方向键(点击切换为摇杆)',
 }
 
 const THEME_ICON: Readonly<Record<Theme, string>> = {
@@ -66,7 +78,7 @@ function nextTheme(current: Theme): Theme {
   return systemDark ? 'light' : 'dark'
 }
 
-export function Hud({ onNewMaze, onReset, moves, onZoomIn, onZoomOut, onRecenter }: HudProps) {
+export function Hud({ onNewMaze, onReset, moves, onZoomIn, onZoomOut, onRecenter, viewportMode }: HudProps) {
   const algorithm = useSettings((s) => s.algorithm)
   const theme = useSettings((s) => s.theme)
   const gridSize = useSettings((s) => s.gridSize)
@@ -75,6 +87,8 @@ export function Hud({ onNewMaze, onReset, moves, onZoomIn, onZoomOut, onRecenter
   const setTheme = useSettings((s) => s.setTheme)
   const setGridSize = useSettings((s) => s.setGridSize)
   const setLevel = useSettings((s) => s.setLevel)
+  const moveMode = useSettings((s) => s.moveMode)
+  const setMoveMode = useSettings((s) => s.setMoveMode)
 
   const showProceduralControls = level === 'procedural'
 
@@ -146,6 +160,17 @@ export function Hud({ onNewMaze, onReset, moves, onZoomIn, onZoomOut, onRecenter
         <button className="hud-btn" onClick={onNewMaze} type="button">
           新迷宫
         </button>
+        {viewportMode === 'mobile' && (
+          <button
+            className="hud-btn hud-move-mode"
+            onClick={() => setMoveMode(moveMode === 'joystick' ? 'keys' : 'joystick')}
+            type="button"
+            aria-label={MOVE_LABEL[moveMode]}
+            title={MOVE_LABEL[moveMode]}
+          >
+            <span aria-hidden="true">{MOVE_ICON[moveMode]}</span>
+          </button>
+        )}
         <button
           className="hud-btn hud-theme"
           onClick={() => setTheme(nextTheme(theme))}

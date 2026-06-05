@@ -143,3 +143,9 @@
     order: 3;
   }
 }
+
+.hud-move-mode {
+  min-width: 44px;
+  font-size: 16px;
+  line-height: 1;
+}
