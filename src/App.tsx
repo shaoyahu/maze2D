@@ -5,7 +5,7 @@ import { useKeyboardInput } from './input/useKeyboardInput'
 import { startGameLoop, type GameLoop } from './render/gameLoop'
 import { getGame, useGameStore } from './app/store/gameStore'
 import { aggregateInput } from './input/aggregateInput'
-import { Joystick, type JoystickHandle } from './render/Joystick'
+import { MovePad, type MovePadHandle } from './render/MovePad'
 import { DebugOverlay } from './render/DebugOverlay'
 import { GRID_SIZES, useSettings } from './app/store/settingsStore'
 import { readTheme, type Theme } from './render/theme'
@@ -21,7 +21,7 @@ import { useViewportGestures } from './app/hooks/useViewportGestures'
  *   （或点 "New maze" 给 `procedural` 重摇一颗种子）时重建。
  * - 把主题应用到 `<html data-theme>`，并把它向下传给 `MazeCanvas`，
  *   以让墙缓存重建。
- * - 把键盘和摇杆聚合成一个 `InputSource` 给游戏循环。
+ * - 把键盘和移动控件聚合成一个 `InputSource` 给游戏循环。
  * - 订阅 game store 拿到胜利条幅和 HUD 里要显示的步数。
  * - 胜利条幅上的 "Next" 会推进当前这一局：`endless` 提难度、
  *   `procedural` 重摇种子、手工设计的关卡则在同一张迷宫上把玩家
@@ -33,13 +33,14 @@ function App() {
   const theme = useSettings((s) => s.theme)
   const level = useSettings((s) => s.level)
   const moves = useGameStore((s) => s.moves)
+  const moveMode = useSettings((s) => s.moveMode)
   const status = useGameStore((s) => s.status)
 
   const canvasRef = useRef<MazeCanvasHandle | null>(null)
   const keyboardRef = useKeyboardInput()
-  const joystickRef = useRef<JoystickHandle | null>(null)
+  const movePadRef = useRef<MovePadHandle | null>(null)
   // 视口模式:移动端(<768px 宽)→ mobile,触发 camera transform + 玩家居中。
-  // 用屏幕宽度做单一真理来源,与 Joystick.css 的媒体查询一致。
+  // 用屏幕宽度做单一真理来源,与 MovePad.css 的媒体查询一致。
   const viewportMode = useViewportMode()
   const viewport = useViewportGestures({ enabled: viewportMode === 'mobile' })
 
@@ -101,10 +102,10 @@ function App() {
   // 来，而不是脆弱地依赖未来加进来的中间 effect。
   //
   // `getInput` 闭包每帧由 `startGameLoop` 重读两个 ref —— 这样
-  // 即使 Joystick 在未来被条件挂载/卸载、键盘源被重建，循环也
-  // 不会"冻结"在第一次拿到的 source 上。`aggregateInput` 本身只
-  // 是把两个 source 的 `read()` 接起来，没状态，所以每帧重造没
-  // 有额外开销。
+  // 即使移动控件在未来被条件挂载/卸载、键盘源被重建，循环也不
+  // 会"冻结"在第一次拿到的 source 上。`aggregateInput` 本身只是
+  // 把两个 source 的 `read()` 接起来，没状态，所以每帧重造没有额
+  // 外开销。
   useEffect(() => {
     let cancelled = false
     let loop: GameLoop | null = null
@@ -114,7 +115,7 @@ function App() {
     const start = (): void => {
       if (cancelled) return
       const k = keyboardRef.current
-      const j = joystickRef.current?.input
+      const j = movePadRef.current?.input
       if (!k || !j) {
         if (++polls >= MAX_POLLS) return
         // 推迟到下一帧；那时子挂载 effect 应该已经填好了两个 ref。
@@ -124,7 +125,7 @@ function App() {
       loop = startGameLoop({
         getInput: () => {
           const kk = keyboardRef.current
-          const jj = joystickRef.current?.input
+          const jj = movePadRef.current?.input
           if (!kk || !jj) return null
           return aggregateInput([kk, jj])
         },
@@ -186,7 +187,7 @@ function App() {
         theme={activeTheme}
         viewportMode={viewportMode}
       />
-      <Joystick ref={joystickRef} />
+      <MovePad ref={movePadRef} mode={moveMode} />
       <Hud
         onNewMaze={onNewMaze}
         onReset={onReset}
@@ -194,6 +195,7 @@ function App() {
         onZoomIn={() => viewport.setZoom(viewport.zoomRef.current * 1.25)}
         onZoomOut={() => viewport.setZoom(viewport.zoomRef.current / 1.25)}
         onRecenter={viewport.recenter}
+        viewportMode={viewportMode}
       />
       {import.meta.env.DEV && <DebugOverlay canvasRef={canvasRef} />}
       {status === 'won' && (
