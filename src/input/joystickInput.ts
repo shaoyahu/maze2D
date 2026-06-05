@@ -1,36 +1,29 @@
 /**
- * Virtual joystick.
+ * 虚拟摇杆。
  *
- * The pure direction-decision function (`joystickDirection`) is
- * separated from the DOM glue (`createJoystickInput`) so it can be
- * unit-tested without jsdom. The two pieces share the same
- * semantics:
+ * 纯方向决策函数（`joystickDirection`）与 DOM 粘合层（`createJoystickInput`）
+ * 分离，这样无需 jsdom 也能对它做单元测试。两部分共享同一套语义：
  *
- *   1. **Deadzone.** A vector whose magnitude is below `deadzone`
- *      produces no input at all. Without this, a centered stick
- *      would randomly fire directions.
- *   2. **Axis snap.** A 2D vector is reduced to one of four
- *      cardinal directions by comparing `|dx|` and `|dy|`.
- *   3. **Hysteresis.** Once a direction is locked in, switching to
- *      a new one requires the new axis to be materially stronger
- *      than the old (`hysteresisRatio`, default 1.5x). This stops
- *      the stick from flickering between N and W near the diagonal.
+ *   1. **死区。** 长度低于 `deadzone` 的向量不产生任何输入。没有
+ *      这一项，居中的摇杆会随机触发方向。
+ *   2. **轴吸附。** 二维向量按 `|dx|` 和 `|dy|` 的大小归约成四个
+ *      基本方向之一。
+ *   3. **滞后。** 一旦锁定了某个方向，要切换到新方向必须让新方向
+ *      的轴投影明显强于旧的（`hysteresisRatio`，默认 1.5×）。
+ *      这避免了摇杆在 N 和 W 之间跳来跳去。
  *
- * `dy` is positive in the **north** direction — opposite of DOM
- * coordinates, which the input source flips internally before
- * calling the pure function.
+ * `dy` 朝**北**为正 —— 与 DOM 坐标系相反；输入源内部会翻转后再
+ * 调这个纯函数。
  */
 import type { InputSource } from './inputSource'
-import type { Direction } from '../game/types'
+import type { Direction } from '@game/types'
 import { tryVibrate } from '../util/haptics'
 
 export interface JoystickConfig {
-  /** Magnitudes strictly below this are silent. Normalized to the
-   *  joystick's radius, so `0.25` means 25% of the radius. */
+  /** 严格小于该值的幅值视为无声。以摇杆半径归一化，`0.25` 即半径的 25%。 */
   readonly deadzone: number
-  /** A new direction must be at least this multiple stronger than
-   *  the current one to take over. `1.5` means 50% more axis
-   *  projection. `1.0` disables hysteresis. */
+  /** 新方向的轴投影必须至少是当前方向的这个倍数才能接管。
+   *  `1.5` 表示多 50% 的轴投影。`1.0` 即关闭滞后。 */
   readonly hysteresisRatio: number
 }
 
@@ -40,13 +33,12 @@ export const DEFAULT_JOYSTICK_CONFIG: JoystickConfig = {
 }
 
 /**
- * Decide the direction a joystick is currently pointing at, given
- * a normalized offset from the stick's center (`dy` positive =
- * north) and the direction we were already emitting (for
- * hysteresis).
+ * 给定摇杆中心归一化偏移（`dy` 北为正）以及我们当前正在输出的方向
+ * （用于滞后），决定摇杆当前所指的方向。
  *
- * Returns `null` for "inside the deadzone" or "between two
- * directions and not strong enough to switch."
+ * 在以下情况返回 `null`：
+ *   - 落在死区内，或
+ *   - 介于两个方向之间，且强度不足以切换。
  */
 export function joystickDirection(
   dx: number,
@@ -59,16 +51,15 @@ export function joystickDirection(
 
   const ax = Math.abs(dx)
   const ay = Math.abs(dy)
-  // Tie-break: when |dx| == |dy| exactly, prefer horizontal. This
-  // matters mostly for tests that pick coordinates on the diagonals.
+  // 平局规则：当 |dx| == |dy| 时偏向横向。这主要影响挑在斜线上的测试坐标。
   const raw: Direction =
     ax >= ay ? (dx >= 0 ? 'E' : 'W') : dy >= 0 ? 'N' : 'S'
 
   if (current === null) return raw
   if (current === raw) return raw
 
-  // Hysteresis: project onto each candidate's axis and require the
-  // challenger to be `hysteresisRatio`× larger.
+  // 滞后：把向量投影到每个候选方向的轴上，要求挑战者至少
+  // 是当前方向的 `hysteresisRatio` 倍才能接管。
   const curProj = current === 'N' || current === 'S' ? ay : ax
   const newProj = raw === 'N' || raw === 'S' ? ay : ax
   return newProj >= config.hysteresisRatio * curProj ? raw : current
@@ -76,24 +67,22 @@ export function joystickDirection(
 
 export interface JoystickCallbacks {
   /**
-   * Called on every pointer move (and at the start of a press)
-   * with the *clamped, normalized* offset. `dy` is positive in
-   * the north direction. Receives `(0, 0)` on release.
+   * 每次指针移动（以及按下开始时）都会以**夹紧后归一化**的偏移
+   * 调用。`dy` 在此以北为正。松开时收到 `(0, 0)`。
    *
-   * Implementations can use this to drive a CSS transform on a
-   * "knob" element without re-rendering React.
+   * 实现可以用它在"摇杆球"DOM 节点上驱动 CSS transform，避免
+   * 重新渲染 React。
    */
   onMove?: (dx: number, dy: number) => void
 }
 
 /**
- * Build an `InputSource` that reads a touch / mouse-driven virtual
- * joystick attached to `el`. Listens for pointer events on `el`
- * and `setPointerCapture`s to follow drags off-element.
+ * 构造一个 `InputSource`，从挂在 `el` 上的触屏 / 鼠标虚拟摇杆读取
+ * 输入。监听 `el` 上的 pointer 事件，并 `setPointerCapture` 以跟随
+ * 出元素的拖动。
  *
- * `el` should be the base of the joystick (the circle the user
- * touches); the knob is whatever DOM node the caller wires up via
- * `onMove`.
+ * `el` 应该是摇杆的底座（用户触摸的那个圆）；摇杆球则由调用方
+ * 通过 `onMove` 自行接线。
  */
 export function createJoystickInput(
   el: HTMLElement,
@@ -108,7 +97,7 @@ export function createJoystickInput(
 
   const computeOffset = (clientX: number, clientY: number): { dx: number; dy: number } => {
     const r = el.getBoundingClientRect()
-    // Normalize to [-1, 1] with dy flipped so positive is north.
+    // 归一化到 [-1, 1]，dy 翻转使北为正。
     const nx = (clientX - (r.left + r.width / 2)) / (r.width / 2)
     const ny = -((clientY - (r.top + r.height / 2)) / (r.height / 2))
     const mag = Math.sqrt(nx * nx + ny * ny)
@@ -124,10 +113,8 @@ export function createJoystickInput(
     dy = o.dy
     const prev = current
     current = joystickDirection(dx, dy, current, config)
-    // First-engage haptic: a short tap when the user first
-    // commits a direction (null -> non-null). Skipped on
-    // direction changes mid-press so the phone doesn't buzz
-    // every time you swing the stick from N to E.
+    // 首次触发震动：用户首次提交一个方向（null -> 非 null）时短震一下。
+    // 中途切换方向不震，避免每次从 N 摇到 E 都让手机嗡嗡响。
     if (prev === null && current !== null) {
       tryVibrate(8)
     }
@@ -135,6 +122,16 @@ export function createJoystickInput(
   }
 
   const release = () => {
+    // 先释放 pointer capture —— 否则 React 19 严格模式双挂载 /
+    // HMR 时若元素没干净 unmount，capture 会残留在 `el` 上，
+    // 下一个 `setPointerCapture` 可能抛错或行为异常。
+    if (pointerId !== null) {
+      try {
+        el.releasePointerCapture(pointerId)
+      } catch {
+        // capture 已被浏览器自动释放（pointerup 先行）—— 忽略。
+      }
+    }
     active = false
     pointerId = null
     dx = 0
@@ -150,9 +147,8 @@ export function createJoystickInput(
     try {
       el.setPointerCapture(e.pointerId)
     } catch {
-      // setPointerCapture can throw if the pointer is already
-      // released synchronously; ignore — the next move/up will
-      // still arrive and finalize state.
+      // 当指针已同步释放时 `setPointerCapture` 会抛 —— 忽略；后续
+      // 的 move/up 仍会到来，状态会照常收尾。
     }
     update(e.clientX, e.clientY)
     e.preventDefault()
@@ -167,8 +163,7 @@ export function createJoystickInput(
     release()
     e.preventDefault()
   }
-  // If the OS revokes the pointer (gesture, palm rejection), make
-  // sure we don't think it's still held.
+  // 如果系统撤销了指针（手势、掌根拒绝），确保不再以为它还被按住。
   const onCancel = (e: PointerEvent) => {
     if (e.pointerId !== pointerId) return
     release()
@@ -178,10 +173,17 @@ export function createJoystickInput(
   el.addEventListener('pointermove', onMove)
   el.addEventListener('pointerup', onUp)
   el.addEventListener('pointercancel', onCancel)
-  // Stop the browser from treating the joystick area as a scroll
-  // target on touch devices.
-  el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false })
-  el.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false })
+  // 阻止浏览器在触屏设备上把摇杆区域当滚动目标。两个处理器都命名了，
+  // 以便 `destroy` 移除 —— 否则它们会在 HMR / StrictMode 重挂载中
+  // 累积，并永久禁用摇杆区域的页面滚动。
+  const onTouchStart = (e: TouchEvent): void => {
+    e.preventDefault()
+  }
+  const onTouchMove = (e: TouchEvent): void => {
+    e.preventDefault()
+  }
+  el.addEventListener('touchstart', onTouchStart, { passive: false })
+  el.addEventListener('touchmove', onTouchMove, { passive: false })
 
   const source: InputSource = {
     read() {
@@ -193,6 +195,8 @@ export function createJoystickInput(
       el.removeEventListener('pointermove', onMove)
       el.removeEventListener('pointerup', onUp)
       el.removeEventListener('pointercancel', onCancel)
+      el.removeEventListener('touchstart', onTouchStart)
+      el.removeEventListener('touchmove', onTouchMove)
       active = false
       pointerId = null
       dx = 0

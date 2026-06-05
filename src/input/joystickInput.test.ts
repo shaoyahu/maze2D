@@ -1,81 +1,81 @@
 import { describe, expect, it } from 'vitest'
 import { joystickDirection, DEFAULT_JOYSTICK_CONFIG } from './joystickInput'
 
-describe('joystickDirection — axis selection', () => {
-  it('returns null inside the deadzone regardless of axis', () => {
-    // All magnitudes < 0.25; any axis should be silent.
+describe('joystickDirection — 轴选择', () => {
+  it('死区内无论指向哪条轴都返回 null', () => {
+    // 幅值都 < 0.25；任何方向都应该沉默。
     expect(joystickDirection(0.1, 0.1, null)).toBeNull()
     expect(joystickDirection(-0.2, 0, null)).toBeNull()
     expect(joystickDirection(0, -0.2, null)).toBeNull()
   })
 
-  it('emits E when the vector points east', () => {
+  it('向量指向东时输出 E', () => {
     expect(joystickDirection(0.8, 0.1, null)).toBe('E')
   })
 
-  it('emits W when the vector points west', () => {
+  it('向量指向西时输出 W', () => {
     expect(joystickDirection(-0.8, 0.1, null)).toBe('W')
   })
 
-  it('emits N when the vector points north (dy > 0 in our convention)', () => {
+  it('在我们的约定下 dy > 0 表示北，输出 N', () => {
     expect(joystickDirection(0.1, 0.8, null)).toBe('N')
   })
 
-  it('emits S when the vector points south (dy < 0 in our convention)', () => {
+  it('在我们的约定下 dy < 0 表示南，输出 S', () => {
     expect(joystickDirection(0.1, -0.8, null)).toBe('S')
   })
 
-  it('prefers horizontal when |dx| == |dy| (tie-break rule)', () => {
+  it('当 |dx| == |dy| 时偏向横向（平局规则）', () => {
     expect(joystickDirection(0.5, 0.5, null)).toBe('E')
     expect(joystickDirection(-0.5, 0.5, null)).toBe('W')
   })
 })
 
-describe('joystickDirection — hysteresis', () => {
-  it('keeps the current direction when the challenger is too weak', () => {
-    // Currently E, raw would be N. dx=0.5, dy=0.7 → |dy|>|dx| → raw=N.
-    // curProj (E is horizontal) = 0.5. newProj (N is vertical) = 0.7.
-    // 0.7 >= 1.5 * 0.5 = 0.75 → false → keep E.
+describe('joystickDirection — 滞后', () => {
+  it('挑战者不够强时保持当前方向', () => {
+    // 当前 E，若按纯轴判定应为 N。dx=0.5, dy=0.7 → |dy|>|dx| → raw=N。
+    // curProj（E 是横向）= 0.5。newProj（N 是纵向）= 0.7。
+    // 0.7 >= 1.5 * 0.5 = 0.75 → 不成立 → 维持 E。
     expect(joystickDirection(0.5, 0.7, 'E', DEFAULT_JOYSTICK_CONFIG)).toBe('E')
   })
 
-  it('switches when the new direction is materially stronger', () => {
-    // Currently E with weak east. Strong N pushes it over.
-    // dx=0.10, dy=0.80 → raw=N. curProj=0.10, newProj=0.80.
-    // 0.80 >= 1.5 * 0.10 = 0.15 → switch to N.
+  it('新方向显著更强时切换', () => {
+    // 当前 E 但东向分量很弱，强劲的 N 把它推过门槛。
+    // dx=0.10, dy=0.80 → raw=N。curProj=0.10, newProj=0.80。
+    // 0.80 >= 1.5 * 0.10 = 0.15 → 切换到 N。
     expect(joystickDirection(0.1, 0.8, 'E', DEFAULT_JOYSTICK_CONFIG)).toBe('N')
   })
 
-  it('falls back to null when the magnitude drops below the deadzone', () => {
-    // Holding E, then the stick is recentered.
+  it('幅值跌破死区时回落到 null', () => {
+    // 原本持有 E，随后摇杆回中。
     expect(joystickDirection(0.8, 0, 'E')).toBe('E')
     expect(joystickDirection(0.1, 0.1, 'E')).toBeNull()
   })
 
-  it('does not switch when the new direction is the same as current', () => {
-    // Both raw and current are N, just different magnitudes.
+  it('新方向与当前一致时不会触发切换', () => {
+    // raw 与 current 同为 N，只是幅值不同。
     expect(joystickDirection(0.4, 0.9, 'N', DEFAULT_JOYSTICK_CONFIG)).toBe('N')
   })
 })
 
-describe('joystickDirection — custom config', () => {
-  it('respects a larger deadzone', () => {
+describe('joystickDirection — 自定义配置', () => {
+  it('遵守更大的死区', () => {
     const cfg = { deadzone: 0.5, hysteresisRatio: 1.5 }
     expect(joystickDirection(0.4, 0, null, cfg)).toBeNull()
     expect(joystickDirection(0.6, 0, null, cfg)).toBe('E')
   })
 
-  it('respects hysteresisRatio = 1 (no hysteresis)', () => {
-    // With no hysteresis, any winning axis takes over.
+  it('hysteresisRatio = 1（关闭滞后）时直接跟随轴胜者', () => {
+    // 关闭滞后后，任意胜出轴都可以立刻接管。
     expect(joystickDirection(0.5, 0.51, 'E', { deadzone: 0, hysteresisRatio: 1 })).toBe('N')
   })
 
-  it('requires stronger push with a larger hysteresis ratio', () => {
+  it('更大的滞后比要求更强的推力才能切换', () => {
     const cfg = { deadzone: 0, hysteresisRatio: 3 }
-    // Currently E (projection = |dx| = 0.5). Raw = N (projection = |dy| = 0.5).
-    // 0.5 >= 3 * 0.5 = 1.5 → false → stay on E.
+    // 当前 E（投影 = |dx| = 0.5）。raw = N（投影 = |dy| = 0.5）。
+    // 0.5 >= 3 * 0.5 = 1.5 → 不成立 → 留在 E。
     expect(joystickDirection(0.5, 0.5, 'E', cfg)).toBe('E')
-    // Bump dy to 2.0 → projection = 2.0. 2.0 >= 1.5 → switch.
+    // 把 dy 抬到 2.0 → 投影 = 2.0。2.0 >= 1.5 → 切换。
     expect(joystickDirection(0.5, 2.0, 'E', cfg)).toBe('N')
   })
 })
