@@ -47,15 +47,18 @@
 
 /* ---------- D-pad 形态 ---------- */
 
-/* 4 键模式下底座变方，内部 3×3 网格分布。 */
+/* 4 键模式下底座变方，内部 3×3 网格分布。
+ * 160×160 容器：减去 8px padding × 2 + 4px gap × 2 后每格约 45.3px，
+ * 满足项目 44px 触控目标下限。 */
 .move-pad:has(.move-pad-key) {
+  width: 160px;
+  height: 160px;
   border-radius: 12px;
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
   grid-template-rows: 1fr 1fr 1fr;
   gap: 4px;
   padding: 8px;
-  background: var(--joystick-base, rgba(255, 255, 255, 0.08));
 }
 
 .move-pad-key {
@@ -70,7 +73,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
 }
