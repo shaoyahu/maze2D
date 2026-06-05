@@ -10,6 +10,16 @@ import { createRef } from 'react'
 import { render } from '@testing-library/react'
 import { MovePad, type MovePadHandle } from './MovePad'
 
+/**
+ * jsdom 没有 PointerEvent,用 MouseEvent + defineProperty 挂上 pointerId
+ * （参考 src/input/dpadInput.test.ts:20-29 的同款 helper）。
+ */
+function firePointer(target: EventTarget, type: string) {
+  const e = new MouseEvent(type, { bubbles: true, cancelable: true })
+  Object.defineProperty(e, 'pointerId', { value: 1, configurable: true })
+  target.dispatchEvent(e)
+}
+
 describe('MovePad (摇杆模式)', () => {
   afterEach(() => {
     document.body.innerHTML = ''
@@ -45,5 +55,80 @@ describe('MovePad (摇杆模式)', () => {
     const spy = vi.spyOn(input!, 'destroy')
     unmount()
     expect(spy).toHaveBeenCalled()
+  })
+})
+
+describe('MovePad (4 键模式)', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('初次挂载(mode=keys)后 ref.current.input 非 null', () => {
+    const ref = createRef<MovePadHandle>()
+    render(<MovePad ref={ref} mode="keys" />)
+    expect(ref.current?.input).not.toBeNull()
+  })
+
+  it('在没按键时 read() 返回 null', () => {
+    const ref = createRef<MovePadHandle>()
+    render(<MovePad ref={ref} mode="keys" />)
+    expect(ref.current?.input?.read()).toBe(null)
+  })
+
+  it('渲染了 4 个 [data-dir] 按钮', () => {
+    const { container } = render(<MovePad mode="keys" />)
+    const dirs = container.querySelectorAll('[data-dir]')
+    expect(dirs.length).toBe(4)
+    const values = Array.from(dirs).map((el) => el.getAttribute('data-dir')).sort()
+    expect(values).toEqual(['E', 'N', 'S', 'W'])
+  })
+
+  it('不渲染 .move-pad-knob', () => {
+    const { container } = render(<MovePad mode="keys" />)
+    expect(container.querySelector('.move-pad-knob')).toBeNull()
+  })
+
+  it('触发 [data-dir="N"] 的 pointerdown 后 read() 返回 N', () => {
+    const ref = createRef<MovePadHandle>()
+    const { container } = render(<MovePad ref={ref} mode="keys" />)
+    const btnN = container.querySelector<HTMLButtonElement>('[data-dir="N"]')!
+    firePointer(btnN, 'pointerdown')
+    expect(ref.current?.input?.read()).toBe('N')
+  })
+
+  it('unmount 时 destroy 被调', () => {
+    const ref = createRef<MovePadHandle>()
+    const { unmount } = render(<MovePad ref={ref} mode="keys" />)
+    const input = ref.current?.input
+    const spy = vi.spyOn(input!, 'destroy')
+    unmount()
+    expect(spy).toHaveBeenCalled()
+  })
+})
+
+describe('MovePad (模式切换)', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('joystick → keys:旧 input 被 destroy,新 input 非 null', () => {
+    const ref = createRef<MovePadHandle>()
+    const { rerender } = render(<MovePad ref={ref} mode="joystick" />)
+    const oldInput = ref.current?.input
+    const destroySpy = vi.spyOn(oldInput!, 'destroy')
+    rerender(<MovePad ref={ref} mode="keys" />)
+    expect(destroySpy).toHaveBeenCalled()
+    expect(ref.current?.input).not.toBeNull()
+    expect(ref.current?.input).not.toBe(oldInput)
+  })
+
+  it('keys → joystick:旧 input 被 destroy,新 input 非 null', () => {
+    const ref = createRef<MovePadHandle>()
+    const { rerender } = render(<MovePad ref={ref} mode="keys" />)
+    const oldInput = ref.current?.input
+    const destroySpy = vi.spyOn(oldInput!, 'destroy')
+    rerender(<MovePad ref={ref} mode="joystick" />)
+    expect(destroySpy).toHaveBeenCalled()
+    expect(ref.current?.input).not.toBe(oldInput)
   })
 })
