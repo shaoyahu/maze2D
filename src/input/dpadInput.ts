@@ -10,6 +10,7 @@
  *
  * 把纯函数与 DOM 粘合层分离，让方向决策逻辑可独立单测。
  */
+import type { InputSource } from './inputSource'
 import type { Direction } from '@game/types'
 
 const PRIORITY: readonly Direction[] = ['N', 'E', 'S', 'W']
@@ -30,4 +31,66 @@ export function dpadDirection(pressed: ReadonlySet<Direction>): Direction | null
     if (pressed.has(d)) return d
   }
   return null
+}
+
+/**
+ * 在 `el` 内查找所有 `[data-dir]` 按钮（值为 `N` / `E` / `S` / `W`），并
+ * 把它们的 pointer 事件转成 `InputSource`。
+ *
+ * 4 个按钮都是独立的触摸目标 — 不调 `setPointerCapture`（不需要
+ * 跨边界追踪）；每个按钮自己处理自己的 pointerdown / up / cancel /
+ * leave。`pressed` 集合在任意按钮的 pointerdown 时加上、在 up /
+ * cancel / leave 时删去；`read()` 委托给 `dpadDirection`。
+ *
+ * 与 `createJoystickInput` 相比：d-pad 没有轴 / 死区 / 滞后 / 拖动
+ * 跟踪，逻辑上只是一个 `Set<Direction>` 的增删。
+ */
+export function createDpadInput(el: HTMLElement): InputSource {
+  const pressed = new Set<Direction>()
+
+  // 把 el 上某 button 的 data-dir 解析为 Direction（带守卫：未知值忽略）。
+  const readDir = (target: EventTarget | null): Direction | null => {
+    if (!(target instanceof HTMLElement)) return null
+    const v = target.getAttribute('data-dir')
+    if (v === 'N' || v === 'E' || v === 'S' || v === 'W') return v
+    return null
+  }
+
+  const onDown = (e: PointerEvent) => {
+    const d = readDir(e.target)
+    if (d) pressed.add(d)
+  }
+  const onUp = (e: PointerEvent) => {
+    const d = readDir(e.target)
+    if (d) pressed.delete(d)
+  }
+  // pointercancel / pointerleave 也算松开（系统撤销 / 指针滑出按钮）。
+  const onCancel = (e: PointerEvent) => {
+    const d = readDir(e.target)
+    if (d) pressed.delete(d)
+  }
+
+  el.addEventListener('pointerdown', onDown)
+  el.addEventListener('pointerup', onUp)
+  el.addEventListener('pointercancel', onCancel)
+  el.addEventListener('pointerleave', onCancel)
+
+  let destroyed = false
+
+  const source: InputSource = {
+    read() {
+      if (destroyed) return null
+      return dpadDirection(pressed)
+    },
+    destroy() {
+      if (destroyed) return
+      destroyed = true
+      el.removeEventListener('pointerdown', onDown)
+      el.removeEventListener('pointerup', onUp)
+      el.removeEventListener('pointercancel', onCancel)
+      el.removeEventListener('pointerleave', onCancel)
+      pressed.clear()
+    },
+  }
+  return source
 }
