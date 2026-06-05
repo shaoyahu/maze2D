@@ -1,20 +1,16 @@
 /**
- * Combine multiple `InputSource`s into one.
+ * 把多个 `InputSource` 合成一个。
  *
- * Each frame we read the underlying sources in order and return
- * the first non-null direction. `destroy()` is forwarded to all
- * of them so cleanup is one call regardless of how many sources
- * were combined.
+ * 每帧按顺序读各路源，返回第一个非 null 的方向。`destroy()` 会转发
+ * 给所有源，所以无论合成了多少路，清理只需一次调用。
  *
- * The order is significant: when both keyboard and joystick are
- * active simultaneously, the first source wins. In practice users
- * only use one at a time, so this is rarely observable — but
- * passing `[keyboard, joystick]` (the convention we use in App)
- * means the keyboard remains the canonical input on desktop, and
- * the joystick only contributes when the keyboard is idle.
+ * 顺序是有意义的：当键盘和摇杆同时活跃时，第一个源胜出。实际玩家
+ * 一次只用一种输入，所以这很少被察觉 —— 但在 App 里按 `[键盘, 摇杆]`
+ * 这个约定传的话，在桌面上键盘始终是规范输入，摇杆只在键盘空闲
+ * 时才贡献方向。
  */
 import type { InputSource } from './inputSource'
-import type { Direction } from '../game/types'
+import type { Direction } from '@game/types'
 
 export function aggregateInput(sources: readonly InputSource[]): InputSource {
   return {

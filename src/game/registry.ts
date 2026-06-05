@@ -1,8 +1,7 @@
 /**
- * Maps the `AlgoId` union to a concrete generator function. This is
- * the single source of truth the UI uses to look up "the function
- * that makes a maze of algorithm X" — adding a new algorithm means
- * one entry here plus the implementation file.
+ * 把 `AlgoId` 联合类型映射到具体的生成器函数。这是 UI 用来查找
+ * "生成算法 X 迷宫的那个函数" 的唯一真源 —— 新增算法只需在这里
+ * 多加一行以及对应的实现文件。
  */
 import type { AlgoId, Maze } from './types'
 import type { Rng } from './rng'
@@ -21,8 +20,8 @@ export const GENERATORS: Readonly<Record<AlgoId, Generator>> = {
 }
 
 export const ALGO_LABELS: Readonly<Record<AlgoId, string>> = {
-  dfs: 'Recursive Backtracker',
-  prim: "Prim's",
-  kruskal: "Kruskal's",
-  wilson: "Wilson's",
+  dfs: '递归回溯',
+  prim: '随机 Prim',
+  kruskal: 'Kruskal',
+  wilson: 'Wilson',
 }

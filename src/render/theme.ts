@@ -1,38 +1,36 @@
 /**
- * Theme + CSS-variable reader for the render layer.
+ * 渲染层的主题与 CSS 变量读取器。
  *
- * Keeping the theme object explicit (rather than scattered
- * `getComputedStyle` calls inside the renderer) means:
- *   - the renderer is testable in pure isolation by passing a
- *     hand-built theme object,
- *   - theming changes only require updating one site,
- *   - the renderer can be used in environments without a DOM
- *     (e.g. snapshotting a maze to a PNG on a server).
+ * 把主题对象显式化（而不是在渲染器里散落一堆 `getComputedStyle`
+ * 调用）的好处是：
+ *   - 渲染器可以通过手工构造主题对象在纯净环境下测试；
+ *   - 主题改动只涉及一处；
+ *   - 渲染器可以在没有 DOM 的环境里使用（比如服务端把迷宫
+ *     渲染成 PNG）。
  */
 export interface Theme {
-  /** Canvas background behind the maze. */
+  /** 迷宫外的画布背景。 */
   bg: string
-  /** Cell floor color (the "open" area inside a passage). */
+  /** 单元格地板色（"开放"通道内部）。 */
   floor: string
-  /** Color used to draw wall lines. */
+  /** 画墙线用的颜色。 */
   wall: string
-  /** Color of the start cell marker. */
+  /** 起点格标记的颜色。 */
   start: string
-  /** Color of the goal cell marker. */
+  /** 终点格标记的颜色。 */
   goal: string
   /**
-   * Color of the player body. Kept distinct from `goal` so the
-   * player doesn't visually merge with the goal cell marker
-   * when standing on it.
+   * 玩家身体的颜色。与 `goal` 区分开，免得玩家站在终点格时和
+   * 终点的色块在视觉上糊成一团。
    */
   player: string
-  /** Wall stroke width in CSS pixels (will be DPR-scaled by the caller). */
+  /** 墙的描边宽度（CSS 像素，调用方会按 DPR 缩放）。 */
   wallStroke: number
 }
 
 /**
- * Default theme — matches the CSS custom properties in `index.css`
- * for the dark (default) color scheme.
+ * 默认主题 —— 与 `index.css` 中深色（默认）配色方案的 CSS 自定义
+ * 属性一致。
  */
 export const DARK_THEME: Theme = {
   bg: '#16171d',
@@ -55,9 +53,8 @@ export const LIGHT_THEME: Theme = {
 }
 
 /**
- * Read the live theme from the document's CSS custom properties.
- * Falls back to the dark theme defaults if the document is
- * unavailable (e.g. SSR, or running inside a test without a DOM).
+ * 从 document 的 CSS 自定义属性读取实时主题。拿不到 document 时
+ * （比如 SSR，或者在没 DOM 的测试里）回落到深色主题默认值。
  */
 export function readTheme(doc: Document | null = typeof document !== 'undefined' ? document : null): Theme {
   if (!doc) return DARK_THEME
@@ -71,9 +68,8 @@ export function readTheme(doc: Document | null = typeof document !== 'undefined'
     bg: get('--bg', DARK_THEME.bg),
     floor: get('--maze-floor', DARK_THEME.floor),
     wall: get('--maze-wall', DARK_THEME.wall),
-    // Both start and goal cells use the `--goal` CSS var — they
-    // share the "marker" role and the player (purple) provides
-    // the visual contrast.
+    // 起点格和终点格共用 `--goal` CSS 变量 —— 它们都扮演"标记"
+    // 角色，紫色玩家负责在视觉上形成对比。
     start: get('--goal', DARK_THEME.start),
     goal: get('--goal', DARK_THEME.goal),
     player: get('--player', DARK_THEME.player),

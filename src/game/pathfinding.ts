@@ -1,18 +1,17 @@
 /**
- * BFS over an immutable `Maze`.
+ * 在不可变的 `Maze` 上做 BFS。
  *
- * `bfsReachable` is the oracle our property tests use to assert that
- * a generated maze is "perfect" — every cell reachable from the start.
+ * `bfsReachable` 是属性测试用来断言"迷宫是完美的" —— 即从起点
+ * 能到达所有单元格 —— 的基准。
  *
- * `bfsPath` finds an explicit shortest path (in cells) between two
- * cells. It is *not* used in the runtime game (the player walks the
- * maze), but it powers the dev-only "show solution" overlay and the
- * "level solvable" precheck.
+ * `bfsPath` 找出两格之间的显式最短路径（按格数计）。它**不**在运行
+ * 时游戏里使用（玩家自己走迷宫），但支撑着开发态"显示解法"覆盖层
+ * 以及"关卡可解"预检。
  */
 import { type Cell, type Maze, DIR_VEC } from './types'
 import { ALL_DIRS, hasWall, idx, inBounds } from './grid'
 
-/** All cell indices reachable from `maze.start`. */
+/** 从 `maze.start` 出发可达的全部单元格下标。 */
 export function bfsReachable(maze: Maze): ReadonlySet<number> {
   const visited = new Set<number>()
   const queue: Cell[] = [{ x: maze.start.x, y: maze.start.y }]
@@ -36,10 +35,9 @@ export function bfsReachable(maze: Maze): ReadonlySet<number> {
 }
 
 /**
- * Shortest path from `from` to `to` (defaults to start/goal). Returns
- * `null` if the goal is unreachable — which should not happen for a
- * valid perfect maze, so the caller is free to assert non-null in
- * production code paths.
+ * 从 `from` 到 `to`（默认为起点/终点）的最短路径。若终点不可达则返回
+ * `null` —— 对于合法的完美迷宫这不会发生，因此调用方在生产代码里可
+ * 以放心地断言非空。
  */
 export function bfsPath(
   maze: Maze,

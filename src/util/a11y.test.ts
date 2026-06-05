@@ -5,9 +5,8 @@ describe('prefersReducedMotion', () => {
   const originalMatchMedia = window.matchMedia
 
   beforeEach(() => {
-    // jsdom doesn't implement matchMedia; we install a stub for
-    // each test. The default is "no preference" to match what
-    // most browsers do on first load.
+    // jsdom 不实现 matchMedia；我们为每个测试装一个桩。默认是
+    // "无偏好"，跟大多数浏览器首次加载时一致。
     window.matchMedia = vi.fn().mockImplementation((query: string) => ({
       matches: false,
       media: query,
@@ -24,7 +23,7 @@ describe('prefersReducedMotion', () => {
     window.matchMedia = originalMatchMedia
   })
 
-  it('returns true when matchMedia reports the reduce query matches', () => {
+  it('matchMedia 报告 reduce 媒体查询匹配时返回 true', () => {
     window.matchMedia = vi.fn().mockReturnValue({
       matches: true,
       media: '',
@@ -38,11 +37,11 @@ describe('prefersReducedMotion', () => {
     expect(prefersReducedMotion()).toBe(true)
   })
 
-  it('returns false when matchMedia reports no preference', () => {
+  it('matchMedia 报告无偏好时返回 false', () => {
     expect(prefersReducedMotion()).toBe(false)
   })
 
-  it('returns false when matchMedia is not a function', () => {
+  it('matchMedia 不是函数时返回 false', () => {
     ;(window as unknown as { matchMedia: unknown }).matchMedia = undefined
     expect(prefersReducedMotion()).toBe(false)
   })

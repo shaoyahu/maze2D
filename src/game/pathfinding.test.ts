@@ -5,26 +5,22 @@ import { createRng } from './rng'
 import type { Maze } from './types'
 
 function openMaze(width: number, height: number): Maze {
-  // 1x1 walls = Wall.All. We just need a Maze with all passages open.
-  // Easiest: build it with createBuilder and carve everything.
-  // For tests we use a tiny helper. But the kernel forbids importing
-  // createBuilder from outside grid.ts? It's exported, so it's fine.
-  // We avoid the import here by using generateDfs at a 1x1 and just
-  // trusting the surface; instead we test bfsReachable/bfsPath on
-  // generateDfs output.
+  // 我们需要的只是一个"通道全开"的 Maze。最简单的办法是用
+  // createBuilder 再凿通一切；为简单起见，这里直接调 generateDfs
+  // 借它的输出。内核允许这么用。
   return generateDfs(width, height, 1, createRng(1))
 }
 
 describe('bfsReachable', () => {
-  it('reaches every cell in a DFS-generated maze', () => {
+  it('在 DFS 生成的迷宫里能到达所有格子', () => {
     const maze = generateDfs(10, 8, 42, createRng(42))
     const reached = bfsReachable(maze)
     expect(reached.size).toBe(maze.width * maze.height)
   })
 
-  it('does not cross walls', () => {
-    // Manually craft a 2x2 maze where (0,0) is walled off from (1,1).
-    const walls = new Uint8Array(4).fill(15) // all walls up
+  it('不会穿墙', () => {
+    // 手搓一个 2×2 迷宫，使 (0, 0) 与 (1, 1) 完全隔开。
+    const walls = new Uint8Array(4).fill(15) // 全部有墙
     const maze: Maze = {
       width: 2,
       height: 2,
@@ -35,18 +31,18 @@ describe('bfsReachable', () => {
       goal: { x: 1, y: 1 },
     }
     const reached = bfsReachable(maze)
-    expect(reached.size).toBe(1) // only (0,0)
+    expect(reached.size).toBe(1) // 只有 (0, 0)
   })
 })
 
 describe('bfsPath', () => {
-  it('returns the start cell when from === to', () => {
+  it('当 from === to 时返回起点格', () => {
     const maze = openMaze(3, 3)
     const p = bfsPath(maze, maze.start, maze.start)
     expect(p).toEqual([maze.start])
   })
 
-  it('returns null when the goal is unreachable', () => {
+  it('当终点不可达时返回 null', () => {
     const walls = new Uint8Array(4).fill(15)
     const maze: Maze = {
       width: 2,
@@ -60,7 +56,7 @@ describe('bfsPath', () => {
     expect(bfsPath(maze)).toBeNull()
   })
 
-  it('returns a shortest path of adjacent cells', () => {
+  it('返回由相邻格子组成的最短路径', () => {
     const maze = generateDfs(8, 6, 7, createRng(7))
     const p = bfsPath(maze)
     expect(p).not.toBeNull()

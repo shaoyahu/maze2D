@@ -1,22 +1,20 @@
 /**
- * The contract every input source implements.
+ * 每个输入源都要实现的契约。
  *
- * The game loop doesn't care whether input comes from the keyboard,
- * a virtual joystick, a gamepad, or an automated test — it just
- * calls `read()` each frame and gets a direction (or null).
+ * 游戏循环不关心输入来自键盘、虚拟摇杆、手柄还是自动化测试 —— 它
+ * 每帧只调 `read()`，得到一个方向（或 null）。
  *
- * `destroy()` releases any listeners. Implementations are typically
- * created in a `useEffect` and destroyed in the cleanup.
+ * `destroy()` 释放所有监听器。实现通常在 `useEffect` 中创建，并在
+ * 清理函数中销毁。
  */
-import type { Direction } from '../game/types'
+import type { Direction } from '@game/types'
 
 export interface InputSource {
   /**
-   * The direction the player is currently trying to move, or `null`
-   * for "no input this frame". A held keyboard key counts as input
-   * for every frame the key is held.
+   * 玩家当前想走的方向；若本帧没有输入则返回 `null`。
+   * 长按的键盘按键在它被按住期间每一帧都算作输入。
    */
   read(): Direction | null
-  /** Release any underlying listeners / handles. Idempotent. */
+  /** 释放底层所有监听器 / 句柄。多次调用安全。 */
   destroy(): void
 }

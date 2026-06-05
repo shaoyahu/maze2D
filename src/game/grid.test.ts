@@ -13,7 +13,7 @@ import {
 import { OPPOSITE, Wall } from './types'
 
 describe('idx', () => {
-  it('is row-major', () => {
+  it('是行优先', () => {
     expect(idx(10, 0, 0)).toBe(0)
     expect(idx(10, 9, 0)).toBe(9)
     expect(idx(10, 0, 1)).toBe(10)
@@ -22,13 +22,13 @@ describe('idx', () => {
 })
 
 describe('inBounds', () => {
-  it('accepts interior and edge cells', () => {
+  it('接受内部和边缘格子', () => {
     expect(inBounds(3, 3, 0, 0)).toBe(true)
     expect(inBounds(3, 3, 2, 2)).toBe(true)
     expect(inBounds(3, 3, 1, 1)).toBe(true)
   })
 
-  it('rejects out-of-range cells', () => {
+  it('拒绝越界格子', () => {
     expect(inBounds(3, 3, -1, 0)).toBe(false)
     expect(inBounds(3, 3, 0, -1)).toBe(false)
     expect(inBounds(3, 3, 3, 0)).toBe(false)
@@ -37,7 +37,7 @@ describe('inBounds', () => {
 })
 
 describe('wallBitFor', () => {
-  it('maps each direction to its bit', () => {
+  it('把每个方向映射到对应位', () => {
     expect(wallBitFor('N')).toBe(Wall.N)
     expect(wallBitFor('E')).toBe(Wall.E)
     expect(wallBitFor('S')).toBe(Wall.S)
@@ -46,7 +46,7 @@ describe('wallBitFor', () => {
 })
 
 describe('directionFromDelta', () => {
-  it('maps unit deltas to the correct cardinal direction', () => {
+  it('把单位偏移映射到正确的方向', () => {
     expect(directionFromDelta(1, 0)).toBe('E')
     expect(directionFromDelta(-1, 0)).toBe('W')
     expect(directionFromDelta(0, 1)).toBe('S')
@@ -55,7 +55,7 @@ describe('directionFromDelta', () => {
 })
 
 describe('createBuilder', () => {
-  it('starts with every wall up (Wall.All)', () => {
+  it('初始时所有墙都存在（Wall.All）', () => {
     const b = createBuilder(4, 3)
     expect(b.walls).toHaveLength(12)
     for (let i = 0; i < b.walls.length; i++) {
@@ -65,7 +65,7 @@ describe('createBuilder', () => {
 })
 
 describe('hasWall', () => {
-  it('reflects the current bit', () => {
+  it('反映当前墙位', () => {
     const b = createBuilder(2, 2)
     const c = { x: 0, y: 0 }
     expect(hasWall(b.walls, b.width, c, 'N')).toBe(true)
@@ -75,18 +75,18 @@ describe('hasWall', () => {
 })
 
 describe('carveBetween', () => {
-  it('clears the wall on both sides of an adjacent pair', () => {
+  it('清除相邻一对两侧的墙', () => {
     const b = createBuilder(3, 3)
     carveBetween(b, { x: 1, y: 1 }, { x: 2, y: 1 })
     expect(hasWall(b.walls, b.width, { x: 1, y: 1 }, 'E')).toBe(false)
     expect(hasWall(b.walls, b.width, { x: 2, y: 1 }, 'W')).toBe(false)
-    // other directions still up
+    // 其他方向依然存在
     expect(hasWall(b.walls, b.width, { x: 1, y: 1 }, 'N')).toBe(true)
     expect(hasWall(b.walls, b.width, { x: 1, y: 1 }, 'S')).toBe(true)
     expect(hasWall(b.walls, b.width, { x: 1, y: 1 }, 'W')).toBe(true)
   })
 
-  it('is symmetric regardless of argument order (within each direction pair)', () => {
+  it('不论参数顺序都对称（同一方向对内）', () => {
     const a = createBuilder(3, 3)
     const b = createBuilder(3, 3)
     carveBetween(a, { x: 0, y: 0 }, { x: 1, y: 0 })
@@ -94,7 +94,7 @@ describe('carveBetween', () => {
     expect(a.walls).toEqual(b.walls)
   })
 
-  it('throws on non-adjacent cells', () => {
+  it('在两格不相邻时抛出', () => {
     const b = createBuilder(3, 3)
     expect(() => carveBetween(b, { x: 0, y: 0 }, { x: 2, y: 0 })).toThrow()
     expect(() => carveBetween(b, { x: 0, y: 0 }, { x: 0, y: 0 })).toThrow()
@@ -103,19 +103,19 @@ describe('carveBetween', () => {
 })
 
 describe('neighbors', () => {
-  it('returns 4 for an interior cell', () => {
+  it('内部格子返回 4 个邻居', () => {
     expect(neighbors(5, 5, { x: 2, y: 2 })).toHaveLength(4)
   })
 
-  it('returns 2 for a corner cell', () => {
+  it('角落格子返回 2 个邻居', () => {
     expect(neighbors(5, 5, { x: 0, y: 0 })).toHaveLength(2)
   })
 
-  it('returns 3 for an edge cell', () => {
+  it('边缘格子返回 3 个邻居', () => {
     expect(neighbors(5, 5, { x: 2, y: 0 })).toHaveLength(3)
   })
 
-  it('returned neighbors are the four cardinal cells when in bounds', () => {
+  it('在界内时返回四个基本方向的邻居', () => {
     const out = neighbors(10, 10, { x: 5, y: 5 })
     expect(out).toEqual(
       expect.arrayContaining([
@@ -129,7 +129,7 @@ describe('neighbors', () => {
 })
 
 describe('OPPOSITE / wallBitFor', () => {
-  it('opposites come in pairs', () => {
+  it('反方向成对出现', () => {
     for (const dir of ALL_DIRS) {
       expect(OPPOSITE[OPPOSITE[dir]]).toBe(dir)
     }

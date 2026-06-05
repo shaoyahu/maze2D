@@ -3,11 +3,11 @@ import { ALGO_LABELS, GENERATORS } from './registry'
 import { createRng } from './rng'
 
 describe('registry', () => {
-  it('exposes one generator per AlgoId', () => {
+  it('为每个 AlgoId 都暴露一个生成器', () => {
     expect(Object.keys(GENERATORS).sort()).toEqual(['dfs', 'kruskal', 'prim', 'wilson'])
   })
 
-  it('every generator is callable and returns a maze with matching algorithm tag', () => {
+  it('每个生成器都可调用，且返回迷宫带匹配的算法标签', () => {
     for (const [id, gen] of Object.entries(GENERATORS)) {
       const maze = gen(5, 4, 1, createRng(1))
       expect(maze.algorithm).toBe(id)
@@ -16,7 +16,7 @@ describe('registry', () => {
     }
   })
 
-  it('has a human-readable label for every algorithm', () => {
+  it('为每个算法都提供了人可读的标签', () => {
     for (const id of Object.keys(GENERATORS)) {
       expect(ALGO_LABELS[id as keyof typeof ALGO_LABELS]).toBeTruthy()
     }

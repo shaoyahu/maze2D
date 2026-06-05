@@ -1,28 +1,35 @@
 /**
- * Recursive-Backtracker (a.k.a. randomized DFS) maze generator.
+ * 递归回溯（即随机化 DFS）迷宫生成器。
  *
- * Algorithm:
- *   1. Mark every cell as unvisited.
- *   2. Pick a starting cell, mark visited, push onto a stack.
- *   3. While the stack is non-empty:
- *        Look at the top cell `c`. Collect its unvisited neighbors.
- *        If none, pop and continue.
- *        Else pick a random one, carve the wall between, mark visited,
- *        push it.
+ * 算法：
+ *   1. 把所有格子标为未访问。
+ *   2. 选一个起点，标为已访问并压栈。
+ *   3. 当栈非空时：
+ *        看栈顶格子 `c`。收集它的未访问邻居。
+ *        若没有，弹出，继续。
+ *        否则随机选一个，凿开之间的墙，标为已访问，压栈。
  *
- * The iterative form (stack, not recursion) is used to keep JS happy
- * with deep mazes and to make the call signature synchronous.
+ * 使用迭代形态（栈、不是递归）让 JS 在迷宫很深时不会爆栈，也让
+ * 签名可以保持同步。
  *
- * Properties guaranteed:
- *   - Spanning tree: every cell reachable, no cycles, exactly V-1
- *     "passage" operations.
- *   - Perimeter: edge cells keep their outward-facing walls.
- *   - Determinism: same `seed` → bit-identical maze.
+ * 保证的性质：
+ *   - 生成树：所有格子可达，无环，"通道"操作恰好 V-1 次。
+ *   - 边界：边缘格子向外的墙保留。
+ *   - 确定性：同一颗 `seed` → 位级别相同的迷宫。
  */
-import { type AlgoId, type Cell, type Maze, DIR_VEC } from '../types'
-import type { Rng } from '../rng'
-import { ALL_DIRS, carveBetween, createBuilder, idx } from '../grid'
+import { type AlgoId, type Cell, type Maze, DIR_VEC } from '@game/types'
+import type { Rng } from '@game/rng'
+import { ALL_DIRS, carveBetween, createBuilder, idx } from '@game/grid'
 
+/**
+ * 用递归回溯算法生成迷宫。
+ *
+ * `rng` 闭包才是真正的随机源 —— 传 `createRng(seed)` 来获得确定性。
+ * `seed` 参数只会写到返回的 `Maze.seed` 上，供下游消费方（调试
+ * 覆盖层、分析）使用，**不**用来驱动生成：
+ * `generateDfs(5, 5, 42, createRng(99))` 会产出 `seed = 42` 但
+ * 墙体由 99 决定的迷宫。
+ */
 export function generateDfs(
   width: number,
   height: number,
@@ -30,7 +37,7 @@ export function generateDfs(
   rng: Rng,
 ): Maze {
   if (width <= 0 || height <= 0) {
-    throw new RangeError(`generateDfs: dimensions must be > 0, got ${width}x${height}`)
+    throw new RangeError(`generateDfs: 维度必须 > 0，得到 ${width}x${height}`)
   }
   const builder = createBuilder(width, height)
   const visited = new Uint8Array(width * height)

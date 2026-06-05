@@ -1,14 +1,12 @@
 /**
- * Player drawing.
+ * 玩家绘制。
  *
- * The player is a rounded square that follows the tween's visual
- * position, plus a small notch indicating facing direction. It is
- * drawn *on top* of the wall cache; we never re-rasterize the cache
- * for the player.
+ * 玩家是一个跟随补间可视位置移动的圆角方块，加一个小凹点指示
+ * 朝向。它画在墙缓存**之上**；我们不会因为玩家而重新栅格化缓存。
  */
-import type { Player } from '../game/types'
+import type { Player } from '@game/types'
 import type { MazeLayout } from './mazeRenderer'
-import { DIR_VEC } from '../game/types'
+import { DIR_VEC } from '@game/types'
 import type { Theme } from './theme'
 
 export function drawPlayer(
@@ -26,15 +24,13 @@ export function drawPlayer(
   const size = cellSize - inset * 2
   const r = Math.max(2, Math.floor(cellSize * 0.18))
 
-  // Body — uses `theme.player` (not `theme.goal`) so the player
-  // doesn't visually merge with the goal cell marker when
-  // standing on it.
+  // 身体 —— 用 `theme.player`（而不是 `theme.goal`），免得玩家
+  // 站在终点格时和终点的色块在视觉上糊成一团。
   ctx.fillStyle = theme.player
   roundedRect(ctx, cx - size / 2, cy - size / 2, size, size, r)
   ctx.fill()
 
-  // Facing indicator: a small dot offset from the body center along
-  // the facing vector.
+  // 朝向指示器：一个沿朝向向量偏离身体中心的小圆点。
   const fv = DIR_VEC[player.facing]
   const offset = size * 0.22
   const dotR = Math.max(1.5, cellSize * 0.1)
@@ -44,7 +40,7 @@ export function drawPlayer(
   ctx.fill()
 }
 
-/** Polyfill-free rounded rectangle path. */
+/** 不依赖 polyfill 的圆角矩形路径。 */
 function roundedRect(
   ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
   x: number,

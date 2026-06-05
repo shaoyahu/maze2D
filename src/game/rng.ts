@@ -1,19 +1,18 @@
 /**
- * Seedable PRNG and array helpers.
+ * 可种子的 PRNG 和数组辅助函数。
  *
- * The kernel is fully deterministic: every generator takes an `Rng`
- * (not a `Math.random` call) so two mazes built with the same seed
- * are bit-identical. This is what lets the property tests assert
- * "reproducibility" and what lets the player replay a level.
+ * 内核完全确定：每个生成器都接受一个 `Rng`（而不是直接 `Math.random`），
+ * 因此同一颗种子下两个迷宫在位级别完全相同。这让属性测试得以断言
+ * "可复现性"，也让玩家能重玩同一关。
  *
- * Implementation: `mulberry32` — a tiny 32-bit-state PRNG with good
- * statistical quality for game use. Not cryptographic.
+ * 实现：`mulberry32` —— 一个 32 位状态的微型 PRNG，统计质量足以用于
+ * 游戏。**不**是密码学安全的。
  */
 export type Rng = () => number
 
 /**
- * Build a fresh RNG closure from an integer seed. The returned
- * function yields numbers in [0, 1).
+ * 用整数种子构造一个全新的 RNG 闭包。返回的函数产出 `[0, 1)` 区间
+ * 内的数。
  */
 export function createRng(seed: number): Rng {
   let a = seed >>> 0
@@ -26,15 +25,15 @@ export function createRng(seed: number): Rng {
   }
 }
 
-/** Uniform integer in `[0, max)`. Throws if `max <= 0`. */
+/** `[0, max)` 区间内的均匀整数。若 `max <= 0` 则抛出。 */
 export function randInt(rng: Rng, max: number): number {
   if (!Number.isFinite(max) || max <= 0) {
-    throw new RangeError(`randInt: max must be > 0, got ${max}`)
+    throw new RangeError(`randInt: max 必须 > 0，得到 ${max}`)
   }
   return Math.floor(rng() * max)
 }
 
-/** Fisher–Yates shuffle. Returns a new array; the input is untouched. */
+/** Fisher–Yates 洗牌。返回新数组，输入保持不变。 */
 export function shuffle<T>(rng: Rng, arr: readonly T[]): T[] {
   const out = arr.slice()
   for (let i = out.length - 1; i > 0; i--) {
@@ -46,10 +45,10 @@ export function shuffle<T>(rng: Rng, arr: readonly T[]): T[] {
   return out
 }
 
-/** Pick a uniform random element. Throws on empty input. */
+/** 均匀选取一个元素。对空数组抛出。 */
 export function pick<T>(rng: Rng, arr: readonly T[]): T {
   if (arr.length === 0) {
-    throw new RangeError('pick: cannot pick from empty array')
+    throw new RangeError('pick: 不能从空数组中选取')
   }
   return arr[randInt(rng, arr.length)] as T
 }

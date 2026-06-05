@@ -1,23 +1,31 @@
 /**
- * Randomized Prim's algorithm.
+ * 随机化 Prim 算法。
  *
- * Maintains a growing tree and a "frontier" — the set of walls that
- * separate a tree cell from a non-tree cell. At each step, pick a
- * random wall from the frontier, carve it, add the new cell to the
- * tree, and refresh the frontier with the new cell's outbound walls.
+ * 维护一个不断生长的树和一个"前沿" —— 即分隔树内格与树外格的那些
+ * 墙。每一步从前沿中随机选一面墙凿开，把对应的新格子加入树，再用
+ * 新格子的外向墙刷新前沿。
  *
- * This produces a *uniform* spanning tree (every spanning tree of the
- * grid graph is equally likely), the same distribution as Kruskal.
+ * 这会产出**均匀**生成树（网格图的每棵生成树等概率出现），分布
+ * 与 Kruskal 相同。
  */
-import { type AlgoId, type Cell, type Maze, DIR_VEC } from '../types'
-import type { Rng } from '../rng'
-import { ALL_DIRS, carveBetween, createBuilder, idx } from '../grid'
+import { type AlgoId, type Cell, type Maze, DIR_VEC } from '@game/types'
+import type { Rng } from '@game/rng'
+import { ALL_DIRS, carveBetween, createBuilder, idx } from '@game/grid'
 
 interface FrontierWall {
   from: Cell
   to: Cell
 }
 
+/**
+ * 用随机化 Prim 算法生成迷宫。
+ *
+ * `rng` 闭包才是真正的随机源 —— 传 `createRng(seed)` 来获得确定性。
+ * `seed` 参数只会写到返回的 `Maze.seed` 上，供下游消费方（调试
+ * 覆盖层、分析）使用，**不**用来驱动生成：
+ * `generatePrim(5, 5, 42, createRng(99))` 会产出 `seed = 42` 但
+ * 墙体由 99 决定的迷宫。
+ */
 export function generatePrim(
   width: number,
   height: number,
@@ -25,20 +33,20 @@ export function generatePrim(
   rng: Rng,
 ): Maze {
   if (width <= 0 || height <= 0) {
-    throw new RangeError(`generatePrim: dimensions must be > 0, got ${width}x${height}`)
+    throw new RangeError(`generatePrim: 维度必须 > 0，得到 ${width}x${height}`)
   }
   const builder = createBuilder(width, height)
   const inTree = new Uint8Array(width * height)
   const frontier: FrontierWall[] = []
 
-  // Seed the tree at (0, 0) and prime the frontier.
+  // 从 (0, 0) 开始种树，并初始化前沿。
   inTree[idx(width, 0, 0)] = 1
   addCellToFrontier(frontier, width, height, inTree, { x: 0, y: 0 })
 
   while (frontier.length > 0) {
     const pick = Math.floor(rng() * frontier.length)
     const cand = frontier[pick] as FrontierWall
-    // Swap-remove: O(1) and order doesn't matter since we pick at random.
+    // 交换-移除：O(1) 且因为随机选取，顺序无关紧要。
     frontier[pick] = frontier[frontier.length - 1] as FrontierWall
     frontier.pop()
 

@@ -24,18 +24,18 @@ describe('tryVibrate', () => {
     window.matchMedia = originalMatchMedia
   })
 
-  it('calls navigator.vibrate with the requested duration', () => {
+  it('以给定的持续时间调用 navigator.vibrate', () => {
     tryVibrate(8)
     expect(navigator.vibrate).toHaveBeenCalledWith(8)
   })
 
-  it('is a no-op for zero or negative durations', () => {
+  it('持续时间为 0 或负数时不做事', () => {
     tryVibrate(0)
     tryVibrate(-5)
     expect(navigator.vibrate).not.toHaveBeenCalled()
   })
 
-  it('is a no-op when prefers-reduced-motion is set', () => {
+  it('设置了 prefers-reduced-motion 时不做', () => {
     window.matchMedia = vi.fn().mockReturnValue({
       matches: true,
       media: '',
@@ -50,12 +50,12 @@ describe('tryVibrate', () => {
     expect(navigator.vibrate).not.toHaveBeenCalled()
   })
 
-  it('is a no-op when navigator.vibrate is unavailable', () => {
+  it('navigator.vibrate 不可用时不做', () => {
     ;(navigator as unknown as { vibrate: unknown }).vibrate = undefined
     expect(() => tryVibrate(8)).not.toThrow()
   })
 
-  it('swallows errors thrown by vibrate', () => {
+  it('吞掉 vibrate 抛出的错误', () => {
     navigator.vibrate = vi.fn(() => {
       throw new Error('blocked')
     })
