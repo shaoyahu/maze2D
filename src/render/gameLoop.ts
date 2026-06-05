@@ -21,7 +21,7 @@ import type { Direction } from '@game/types'
 export interface GameLoopOptions {
   /**
    * 懒读当前输入源。每一帧调用一次，让调用方可以重新接线
-   * （比如 Joystick 重新挂载后切换到新的 `InputSource`）而
+   * （比如 MovePad 重新挂载后切换到新的 `InputSource`）而
    * 不用重启循环。返回 `null` 时本帧视为无输入。
    */
   getInput: () => InputSource | null

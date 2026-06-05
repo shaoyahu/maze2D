@@ -6,7 +6,7 @@
  * 真理来源,后续 MazeCanvas / playerRenderer 在 JS 里做"移动端
  * 迷宫缩放 + 玩家居中 + 拖拽"时不用再开一套判断。
  *
- * @see src/render/Joystick.css —— CSS 媒体查询也用同一个
+ * @see src/render/MovePad.css —— CSS 媒体查询也用同一个
  *      breakpoint (768px / 769px 那条线),改这里时两边都改。
  */
 import { useEffect, useState } from 'react'

@@ -1,7 +1,7 @@
 /**
  * useViewportMode 的契约测试。
  *
- * 跟 Joystick.css 共用同一个 breakpoint (max-width: 768px ↔ min-width: 769px),
+ * 跟 MovePad.css 共用同一个 breakpoint (max-width: 768px ↔ min-width: 769px),
  * CSS 和 JS 共享一个真理来源。这里只测 JS 这边的状态机;
  * 媒体查询的 breakpoint 字面量在两个文件里重复,任何一边改了
  * 另一边都得跟着改 —— 用 @see 注释指过去。
