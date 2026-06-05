@@ -13,6 +13,11 @@ export default defineConfig({
       '@game': resolve(root, './src/game'),
     },
   },
+  server: {
+    // 监听所有网络接口，方便手机通过局域网 IP 访问
+    host: true,
+    strictPort: false,
+  },
   test: {
     environment: 'jsdom',
     globals: true,

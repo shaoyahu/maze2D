@@ -1,6 +1,7 @@
 # CLAUDE.md
 
 Guidance for Claude Code when working in this repository.
+使用中文回复信息。
 
 ## Project
 

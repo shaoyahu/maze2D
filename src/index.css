@@ -1,13 +1,13 @@
 /*
- * Theme tokens.
+ * 主题令牌。
  *
- * Three modes:
- *   - `auto` (default): follows `prefers-color-scheme`. No
- *     `data-theme` attribute is set on <html>.
- *   - `light`: forces light values via `:root[data-theme='light']`.
- *   - `dark`: forces dark values via `:root[data-theme='dark']`.
+ * 三种模式：
+ *   - `auto`（默认）：跟随 `prefers-color-scheme`。<html> 上不
+ *     设置 `data-theme` 属性。
+ *   - `light`：通过 `:root[data-theme='light']` 强制浅色。
+ *   - `dark`：通过 `:root[data-theme='dark']` 强制深色。
  *
- * The dark values are the baseline (defined on `:root`).
+ * 深色值是基线（定义在 `:root` 上）。
  */
 :root {
   --bg: #16171d;
@@ -37,8 +37,8 @@
   text-rendering: optimizeLegibility;
 }
 
-/* Auto mode: light values when the OS prefers it. We guard with
- * :not([data-theme]) so explicit user choices are not overridden. */
+/* auto 模式：系统偏浅色时启用浅色值。用 :not([data-theme])
+ * 包一下，让用户的显式选择不会被它盖掉。 */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) {
     --bg: #f4f3ec;
@@ -59,7 +59,7 @@
   }
 }
 
-/* Explicit user choice: light. */
+/* 用户显式选择：浅色。 */
 :root[data-theme='light'] {
   --bg: #f4f3ec;
   --text: #6b6375;
@@ -78,9 +78,8 @@
   --accent: #7e14ff;
 }
 
-/* Explicit user choice: dark. The values are the same as the
- * default :root, but spelled out here for symmetry and to make
- * future per-theme tweaks safe. */
+/* 用户显式选择：深色。值跟默认 :root 一样，但这里再写一遍以
+ * 保持对称，将来按主题微调时也安全。 */
 :root[data-theme='dark'] {
   --bg: #16171d;
   --text: #9ca3af;
@@ -127,6 +126,22 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+  /* HUD 是 position: fixed 浮在画布顶部。这里给 app-root 留
+   * 顶部内边距，把画布的可见区域推到 HUD 之下，避免迷宫顶行
+   * 被挡。HUD 高度 ≈ 76px（44 选择器 + 标签 + 内边距），加 12px
+   * 缓冲 + env() 留出刘海 / 灵动岛。box-sizing: border-box 会
+   * 让 canvas 的 100% 自动减去这个 padding。 */
+  padding-top: max(88px, env(safe-area-inset-top, 0px) + 88px);
+  padding-bottom: max(8px, env(safe-area-inset-bottom, 8px));
+  padding-left: max(8px, env(safe-area-inset-left, 8px));
+  padding-right: max(8px, env(safe-area-inset-right, 8px));
+}
+
+@media (max-width: 480px) {
+  .app-root {
+    /* 小屏 HUD 字段标签隐藏、高度更小，padding 收紧 */
+    padding-top: max(64px, env(safe-area-inset-top, 0px) + 64px);
+  }
 }
 
 .game-canvas {
@@ -137,12 +152,6 @@ body {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .game-canvas {
-    transition: none;
-  }
 }
 
 .win-banner {
@@ -170,7 +179,11 @@ body {
 
 .win-banner-btn {
   margin-top: 4px;
-  padding: 8px 16px;
+  /* 16px 字号 × 1.4 行高 + 上下 12px padding ≈ 44.8px，触屏目标
+   * 满足 44px 下限（CLAUDE.md a11y 约定）。显式 `min-height` 兜
+   * 底用户覆盖字号的情况。 */
+  padding: 12px 16px;
+  min-height: 44px;
   font-size: 16px;
   font-weight: 600;
   color: var(--text-h);
