@@ -29,6 +29,7 @@ export interface SettingsStore {
   setTheme: (t: Theme) => void
   setGridSize: (g: GridSizeId) => void
   setLevel: (l: LevelId) => void
+  setMoveMode: (m: MoveMode) => void
 }
 
 // `version` 是持久化层内部元数据 —— 运行时 store 不应暴露它，
@@ -70,6 +71,10 @@ export const useSettings = create<SettingsStore>((set, get) => ({
   },
   setLevel: (level) => {
     set({ level })
+    saveSettings(toPersisted(get()))
+  },
+  setMoveMode: (moveMode) => {
+    set({ moveMode })
     saveSettings(toPersisted(get()))
   },
 }))
