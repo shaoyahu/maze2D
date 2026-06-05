@@ -1,41 +1,54 @@
 /**
- * Game state — single Zustand store.
+ * 游戏状态 —— 唯一的 Zustand store。
  *
- * Why Zustand: the game loop needs to read and write player state
- * 60 times a second without React re-renders. Zustand's
- * `getState`/`setState` API is exactly that, and `useGameStore(...)`
- * with a selector gives components a normal subscription.
+ * 为什么用 Zustand：游戏循环需要以每秒 60 次的频率读写玩家
+ * 状态，又不能触发 React 重渲染。Zustand 的 `getState`/`setState`
+ * API 正好是干这个的，而 `useGameStore(...)` 配合 selector 又能让
+ * 组件走正常的订阅路径。
  *
- * The store wraps the pure movement kernel (`@game/movement`) — it
- * never inlines the move/tween logic. That keeps the kernel
- * independently testable and means we can swap this store out for a
- * different shape (e.g. a reducer) without touching `movement.ts`.
+ * store 包装了纯的移动内核（`@game/movement`）—— 它从不内联
+ * move/tween 逻辑。这样内核可以独立测试，也可以把这个 store
+ * 换成别的形态（比如 reducer）而不用动 `movement.ts`。
  */
 import { create } from 'zustand'
-import type { Direction, GameState, Maze } from '../../game/types'
+import type { Direction, GameState, Maze } from '@game/types'
 import {
   attemptMove as attemptMoveKernel,
   spawnPlayer,
   startTween,
   stepTween as stepTweenKernel,
-} from '../../game/movement'
+} from '@game/movement'
 import { prefersReducedMotion } from '../../util/a11y'
 
 export type AttemptResult = 'moved' | 'blocked' | 'won' | 'ignored'
 
 export interface GameStore extends Omit<GameState, 'maze'> {
   maze: Maze | null
-  /** Replace the maze and respawn the player at the new start. */
+  /** 替换迷宫并把玩家重生到新起点。 */
   setMaze: (maze: Maze) => void
   /**
-   * Try to step one cell in `dir`. No-op if a tween is in progress
-   * or the game has been won.
+   * 试着朝 `dir` 方向走一步。补间进行中或已经胜利时为 no-op。
    */
   attemptMove: (dir: Direction) => AttemptResult
-  /** Advance the player's tween by `dt` seconds. */
+  /** 把玩家的补间推进 `dt` 秒。 */
   step: (dt: number) => void
-  /** Reset player + counters without regenerating the maze. */
+  /** 重置玩家和计数器，但不重新生成迷宫。 */
   resetPlayer: () => void
+}
+
+/** `startedAt` 用的墙钟源。测试里可以覆写。 */
+export type Clock = () => number
+
+let clock: Clock = () => Date.now()
+
+/** 替换墙钟源 —— 给测试用。 */
+export function setGameClock(c: Clock): void {
+  clock = c
+}
+
+/** 恢复默认的（基于 `Date.now()` 的）时钟。 */
+export function resetGameClock(): void {
+  clock = () => Date.now()
 }
 
 export const useGameStore = create<GameStore>((set, get) => ({
@@ -51,14 +64,14 @@ export const useGameStore = create<GameStore>((set, get) => ({
       player: spawnPlayer(maze.start),
       status: 'playing',
       moves: 0,
-      startedAt: Date.now(),
+      startedAt: clock(),
     }),
 
   attemptMove: (dir) => {
     const s = get()
     if (!s.maze) return 'ignored'
     if (s.status === 'won') return 'ignored'
-    if (s.player.tween) return 'ignored' // mid-animation
+    if (s.player.tween) return 'ignored' // 补间进行中
     const r = attemptMoveKernel(s.maze, s.player.cell, dir)
     if (r.kind === 'blocked') return 'blocked'
     set({
@@ -93,11 +106,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
       player: spawnPlayer(s.maze.start),
       status: 'playing',
       moves: 0,
-      startedAt: Date.now(),
+      startedAt: clock(),
     })
   },
 }))
 
-// Convenience accessors for non-React code (game loop, tests).
+// 供非 React 代码（游戏循环、测试）使用的便捷访问器。
 export const getGame = () => useGameStore.getState()
 export const setGame = (partial: Partial<GameStore>) => useGameStore.setState(partial)

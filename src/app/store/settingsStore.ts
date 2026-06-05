@@ -1,19 +1,20 @@
 /**
- * Zustand wrapper around the persisted settings.
+ * 持久化设置外层的 Zustand 包装。
  *
- * The store reads from localStorage on creation (synchronously,
- * via `loadSettings`) and writes back on every setter. The
- * persistence layer is fully tested in `settings.test.ts`; this
- * file is a thin React-subscription adapter.
+ * store 在创建时（同步地，通过 `loadSettings`）从 localStorage
+ * 读，每次 setter 又写回去。持久化层在 `settings.test.ts` 里
+ * 完整测过；本文件只是薄薄的 React 订阅适配器。
  */
 import { create } from 'zustand'
-import type { AlgoId } from '../../game/types'
-import type { LevelId } from '../../game/levels'
+import type { AlgoId } from '@game/types'
+import type { LevelId } from '@game/levels'
 import {
   GRID_SIZES,
+  SETTINGS_VERSION,
   loadSettings,
   saveSettings,
   type GridSizeId,
+  type PersistedSettings,
   type Theme,
 } from './settings'
 
@@ -28,25 +29,44 @@ export interface SettingsStore {
   setLevel: (l: LevelId) => void
 }
 
-const initial = loadSettings()
+// `version` 是持久化层内部元数据 —— 运行时 store 不应暴露它，
+// 所以这里显式挑选字段、不直接 `...loadSettings()`。
+const loaded = loadSettings()
+const initial = {
+  algorithm: loaded.algorithm,
+  theme: loaded.theme,
+  gridSize: loaded.gridSize,
+  level: loaded.level,
+}
+
+/** 把运行时 store 形态映射回 `PersistedSettings`，注入 `version`。 */
+function toPersisted(s: SettingsStore): PersistedSettings {
+  return {
+    version: SETTINGS_VERSION,
+    algorithm: s.algorithm,
+    theme: s.theme,
+    gridSize: s.gridSize,
+    level: s.level,
+  }
+}
 
 export const useSettings = create<SettingsStore>((set, get) => ({
   ...initial,
   setAlgorithm: (algorithm) => {
     set({ algorithm })
-    saveSettings({ ...get(), algorithm })
+    saveSettings(toPersisted(get()))
   },
   setTheme: (theme) => {
     set({ theme })
-    saveSettings({ ...get(), theme })
+    saveSettings(toPersisted(get()))
   },
   setGridSize: (gridSize) => {
     set({ gridSize })
-    saveSettings({ ...get(), gridSize })
+    saveSettings(toPersisted(get()))
   },
   setLevel: (level) => {
     set({ level })
-    saveSettings({ ...get(), level })
+    saveSettings(toPersisted(get()))
   },
 }))
 
