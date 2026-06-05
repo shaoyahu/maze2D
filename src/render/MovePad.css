@@ -1,1 +1,109 @@
-/* MovePad 样式见 Task 7。 */
+/*
+ * 通用移动控件容器（摇杆形态 + D-pad 形态共享）。
+ *
+ * 底座是一个锚在画布区域左下角的固定大小圆 / 方。继承原
+ * `Joystick.css` 的 safe-area + 颜色变量，断点 (768/769px) 与
+ * `useViewportMode.ts` 保持一致 —— 改时两边同步。
+ */
+.move-pad {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left, 16px));
+  bottom: max(16px, env(safe-area-inset-bottom, 16px));
+  width: 120px;
+  height: 120px;
+  background: var(--joystick-base, rgba(255, 255, 255, 0.08));
+  border: 1px solid var(--joystick-border, rgba(255, 255, 255, 0.15));
+  border-radius: 50%;
+  touch-action: none; /* 让 pointer 事件原样穿透 */
+  user-select: none;
+  -webkit-user-select: none;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  z-index: 10;
+}
+
+/* 桌面端 (≥ 769px) 整体隐藏 —— 桌面端用键盘，与原 Joystick
+ * 契约一致。breakpoint 跟 useViewportMode.ts 共享。 */
+@media (min-width: 769px) {
+  .move-pad {
+    display: none;
+  }
+}
+
+/* ---------- 摇杆形态 ---------- */
+
+.move-pad-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border-radius: 50%;
+  background: var(--joystick-knob, rgba(255, 255, 255, 0.35));
+  border: 1px solid var(--joystick-knob-border, rgba(255, 255, 255, 0.5));
+  pointer-events: none; /* 触摸面由底座持有 */
+  will-change: transform;
+}
+
+/* ---------- D-pad 形态 ---------- */
+
+/* 4 键模式下底座变方，内部 3×3 网格分布。 */
+.move-pad:has(.move-pad-key) {
+  border-radius: 12px;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-rows: 1fr 1fr 1fr;
+  gap: 4px;
+  padding: 8px;
+  background: var(--joystick-base, rgba(255, 255, 255, 0.08));
+}
+
+.move-pad-key {
+  appearance: none;
+  background: var(--joystick-knob, rgba(255, 255, 255, 0.15));
+  border: 1px solid var(--joystick-knob-border, rgba(255, 255, 255, 0.3));
+  border-radius: 8px;
+  color: var(--text-h, #fff);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.move-pad-key:active {
+  background: var(--joystick-knob-border, rgba(255, 255, 255, 0.55));
+  transform: scale(0.95);
+}
+
+/* 4 键分别落在 12/3/6/9 点钟。 */
+.move-pad-key--n { grid-area: 1 / 2; }
+.move-pad-key--e { grid-area: 2 / 3; }
+.move-pad-key--s { grid-area: 3 / 2; }
+.move-pad-key--w { grid-area: 2 / 1; }
+
+/* ---------- 主题覆写（沿用 Joystick 原样式） ---------- */
+
+:root[data-theme='light'] .move-pad {
+  background: var(--joystick-base, rgba(0, 0, 0, 0.06));
+  border-color: var(--joystick-border, rgba(0, 0, 0, 0.15));
+}
+
+:root[data-theme='light'] .move-pad-knob {
+  background: var(--joystick-knob, rgba(0, 0, 0, 0.25));
+  border-color: var(--joystick-knob-border, rgba(0, 0, 0, 0.35));
+}
+
+:root[data-theme='light'] .move-pad-key {
+  background: var(--joystick-knob, rgba(0, 0, 0, 0.1));
+  border-color: var(--joystick-knob-border, rgba(0, 0, 0, 0.25));
+  color: var(--text-h, #000);
+}
+
+:root[data-theme='light'] .move-pad-key:active {
+  background: var(--joystick-knob-border, rgba(0, 0, 0, 0.4));
+}
