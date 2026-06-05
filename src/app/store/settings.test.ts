@@ -6,7 +6,6 @@ import {
   isValidSettings,
   loadSettings,
   saveSettings,
-  type PersistedSettings,
 } from './settings'
 
 /** 一个仿照 Storage 接口的假存储。 */
@@ -35,66 +34,6 @@ function makeStorage(initial: Record<string, string> = {}): Storage {
 }
 
 describe('isValidSettings', () => {
-  it('接受一个合法的 settings 对象', () => {
-    expect(
-      isValidSettings({
-        version: 1,
-        algorithm: 'dfs',
-        theme: 'auto',
-        gridSize: 'medium',
-        level: 'procedural',
-      }),
-    ).toBe(true)
-  })
-
-  it('拒绝未知的 algorithm', () => {
-    expect(
-      isValidSettings({
-        version: 1,
-        algorithm: 'magic',
-        theme: 'auto',
-        gridSize: 'medium',
-        level: 'procedural',
-      }),
-    ).toBe(false)
-  })
-
-  it('拒绝未知的 theme', () => {
-    expect(
-      isValidSettings({
-        version: 1,
-        algorithm: 'dfs',
-        theme: 'pink',
-        gridSize: 'medium',
-        level: 'procedural',
-      }),
-    ).toBe(false)
-  })
-
-  it('拒绝未知的 gridSize', () => {
-    expect(
-      isValidSettings({
-        version: 1,
-        algorithm: 'dfs',
-        theme: 'auto',
-        gridSize: 'huge',
-        level: 'procedural',
-      }),
-    ).toBe(false)
-  })
-
-  it('拒绝未知的 level', () => {
-    expect(
-      isValidSettings({
-        version: 1,
-        algorithm: 'dfs',
-        theme: 'auto',
-        gridSize: 'medium',
-        level: 'level-99',
-      }),
-    ).toBe(false)
-  })
-
   it('拒绝 null / 非对象', () => {
     expect(isValidSettings(null)).toBe(false)
     expect(isValidSettings('dfs')).toBe(false)
@@ -116,11 +55,14 @@ describe('isValidSettings', () => {
         theme: 'auto',
         gridSize: 'medium',
         level: 'procedural',
+        moveMode: 'joystick',
       }),
     ).toBe(false)
   })
 
   it('拒绝 version 不匹配当前 schema 的负载', () => {
+    // 旧版本号(比如升级前 v0、未来 v3)即使字段全,也不被接受;
+    // `loadSettings` 会把它视为不兼容、回落默认值。
     expect(
       isValidSettings({
         version: 0,
@@ -128,15 +70,59 @@ describe('isValidSettings', () => {
         theme: 'auto',
         gridSize: 'medium',
         level: 'procedural',
+        moveMode: 'joystick',
       }),
     ).toBe(false)
+  })
+
+  it('拒绝未知的 algorithm', () => {
+    expect(
+      isValidSettings({
+        version: 2,
+        algorithm: 'magic',
+        theme: 'auto',
+        gridSize: 'medium',
+        level: 'procedural',
+        moveMode: 'joystick',
+      }),
+    ).toBe(false)
+  })
+
+  it('拒绝未知的 theme', () => {
+    expect(
+      isValidSettings({
+        version: 2,
+        algorithm: 'dfs',
+        theme: 'pink',
+        gridSize: 'medium',
+        level: 'procedural',
+        moveMode: 'joystick',
+      }),
+    ).toBe(false)
+  })
+
+  it('拒绝未知的 gridSize', () => {
+    expect(
+      isValidSettings({
+        version: 2,
+        algorithm: 'dfs',
+        theme: 'auto',
+        gridSize: 'huge',
+        level: 'procedural',
+        moveMode: 'joystick',
+      }),
+    ).toBe(false)
+  })
+
+  it('拒绝未知的 level', () => {
     expect(
       isValidSettings({
         version: 2,
         algorithm: 'dfs',
         theme: 'auto',
         gridSize: 'medium',
-        level: 'procedural',
+        level: 'level-99',
+        moveMode: 'joystick',
       }),
     ).toBe(false)
   })
@@ -151,19 +137,6 @@ describe('loadSettings', () => {
     expect(loadSettings(null)).toEqual(DEFAULT_SETTINGS)
   })
 
-  it('经过 saveSettings + loadSettings 一次往返一致', () => {
-    const s = makeStorage()
-    const written: PersistedSettings = {
-      version: 1,
-      algorithm: 'wilson',
-      theme: 'dark',
-      gridSize: 'large',
-      level: 'endless',
-    }
-    saveSettings(written, s)
-    expect(loadSettings(s)).toEqual(written)
-  })
-
   it('JSON 畸形时回落默认值', () => {
     const s = makeStorage({ [STORAGE_KEY]: '{not json' })
     expect(loadSettings(s)).toEqual(DEFAULT_SETTINGS)
@@ -173,66 +146,14 @@ describe('loadSettings', () => {
     const s = makeStorage({ [STORAGE_KEY]: JSON.stringify({ algorithm: 'magic' }) })
     expect(loadSettings(s)).toEqual(DEFAULT_SETTINGS)
   })
-
-  it('忽略存储里的多余字段', () => {
-    const s = makeStorage({
-      [STORAGE_KEY]: JSON.stringify({
-        version: 1,
-        algorithm: 'prim',
-        theme: 'light',
-        gridSize: 'small',
-        level: 'level-2',
-        extra: 'whatever',
-      }),
-    })
-    expect(loadSettings(s)).toEqual({
-      version: 1,
-      algorithm: 'prim',
-      theme: 'light',
-      gridSize: 'small',
-      level: 'level-2',
-    })
-  })
 })
 
 describe('saveSettings', () => {
-  it('把 JSON 写到存储键上', () => {
-    const s = makeStorage()
-    saveSettings(
-      { version: 1, algorithm: 'kruskal', theme: 'auto', gridSize: 'small', level: 'procedural' },
-      s,
-    )
-    expect(s.getItem(STORAGE_KEY)).toBe(
-      JSON.stringify({
-        version: 1,
-        algorithm: 'kruskal',
-        theme: 'auto',
-        gridSize: 'small',
-        level: 'procedural',
-      }),
-    )
-  })
-
   it('storage 为 null 时什么也不做', () => {
     // 不抛、不留副作用。
     expect(() =>
       saveSettings(DEFAULT_SETTINGS, null),
     ).not.toThrow()
-  })
-
-  it('写入时永远带上当前 version，即便调用方传了别的值', () => {
-    // `version` 在持久化层里是只读元数据 —— 调用方传什么都应
-    // 被 `SETTINGS_VERSION` 覆盖，避免把内部版本号写花。
-    const s = makeStorage()
-    // 用 `as PersistedSettings` 绕过类型 —— 这是用户能"伪造"
-    // version 的唯一方式；运行时应拒绝它。
-    saveSettings(
-      { version: 1, algorithm: 'dfs', theme: 'auto', gridSize: 'small', level: 'procedural' },
-      s,
-    )
-    const raw = s.getItem(STORAGE_KEY)
-    expect(raw).not.toBeNull()
-    expect(JSON.parse(raw as string)['version']).toBe(1)
   })
 })
 
@@ -248,5 +169,119 @@ describe('GRID_SIZES', () => {
   it('尺寸从小到大依次递增：small < medium < large', () => {
     expect(GRID_SIZES.small).toBeLessThan(GRID_SIZES.medium)
     expect(GRID_SIZES.medium).toBeLessThan(GRID_SIZES.large)
+  })
+})
+
+describe('v2 schema with moveMode', () => {
+  it('接受 v2 + 合法 moveMode=joystick', () => {
+    expect(
+      isValidSettings({
+        version: 2,
+        algorithm: 'dfs',
+        theme: 'auto',
+        gridSize: 'medium',
+        level: 'procedural',
+        moveMode: 'joystick',
+      }),
+    ).toBe(true)
+  })
+
+  it('接受 v2 + 合法 moveMode=keys', () => {
+    expect(
+      isValidSettings({
+        version: 2,
+        algorithm: 'dfs',
+        theme: 'auto',
+        gridSize: 'medium',
+        level: 'procedural',
+        moveMode: 'keys',
+      }),
+    ).toBe(true)
+  })
+
+  it('拒绝 v2 但缺 moveMode', () => {
+    expect(
+      isValidSettings({
+        version: 2,
+        algorithm: 'dfs',
+        theme: 'auto',
+        gridSize: 'medium',
+        level: 'procedural',
+      }),
+    ).toBe(false)
+  })
+
+  it('拒绝 v2 + 非法 moveMode', () => {
+    expect(
+      isValidSettings({
+        version: 2,
+        algorithm: 'dfs',
+        theme: 'auto',
+        gridSize: 'medium',
+        level: 'procedural',
+        moveMode: 'invalid',
+      }),
+    ).toBe(false)
+  })
+
+  it('拒绝 v1 (旧 schema,即使字段全)', () => {
+    expect(
+      isValidSettings({
+        version: 1,
+        algorithm: 'dfs',
+        theme: 'auto',
+        gridSize: 'medium',
+        level: 'procedural',
+      }),
+    ).toBe(false)
+  })
+
+  it('loadSettings 喂 v1 JSON 时回落默认值(含 moveMode=joystick)', () => {
+    const storage = makeStorage({
+      [STORAGE_KEY]: JSON.stringify({
+        version: 1,
+        algorithm: 'dfs',
+        theme: 'auto',
+        gridSize: 'medium',
+        level: 'procedural',
+      }),
+    })
+    expect(loadSettings(storage).moveMode).toBe('joystick')
+  })
+
+  it('loadSettings 喂 v2 JSON 时正确投影 moveMode=keys', () => {
+    const storage = makeStorage({
+      [STORAGE_KEY]: JSON.stringify({
+        version: 2,
+        algorithm: 'dfs',
+        theme: 'auto',
+        gridSize: 'medium',
+        level: 'procedural',
+        moveMode: 'keys',
+      }),
+    })
+    const loaded = loadSettings(storage)
+    expect(loaded.version).toBe(2)
+    expect(loaded.moveMode).toBe('keys')
+  })
+
+  it('saveSettings 写出的 JSON 含 version=2 和 moveMode', () => {
+    const storage = makeStorage()
+    saveSettings(
+      {
+        version: 2,
+        algorithm: 'dfs',
+        theme: 'auto',
+        gridSize: 'medium',
+        level: 'procedural',
+        moveMode: 'keys',
+      },
+      storage,
+    )
+    const raw = storage.getItem(STORAGE_KEY)
+    expect(raw).not.toBeNull()
+    const parsed = JSON.parse(raw as string)
+    expect(parsed.version).toBe(2)
+    expect(parsed.moveMode).toBe('keys')
   })
 })

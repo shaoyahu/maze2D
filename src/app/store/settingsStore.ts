@@ -14,6 +14,7 @@ import {
   loadSettings,
   saveSettings,
   type GridSizeId,
+  type MoveMode,
   type PersistedSettings,
   type Theme,
 } from './settings'
@@ -23,6 +24,7 @@ export interface SettingsStore {
   theme: Theme
   gridSize: GridSizeId
   level: LevelId
+  moveMode: MoveMode
   setAlgorithm: (a: AlgoId) => void
   setTheme: (t: Theme) => void
   setGridSize: (g: GridSizeId) => void
@@ -37,6 +39,7 @@ const initial = {
   theme: loaded.theme,
   gridSize: loaded.gridSize,
   level: loaded.level,
+  moveMode: loaded.moveMode,
 }
 
 /** 把运行时 store 形态映射回 `PersistedSettings`，注入 `version`。 */
@@ -47,6 +50,7 @@ function toPersisted(s: SettingsStore): PersistedSettings {
     theme: s.theme,
     gridSize: s.gridSize,
     level: s.level,
+    moveMode: s.moveMode,
   }
 }
 
