@@ -38,9 +38,9 @@ export function dpadDirection(pressed: ReadonlySet<Direction>): Direction | null
  * 把它们的 pointer 事件转成 `InputSource`。
  *
  * 4 个按钮都是独立的触摸目标 — 不调 `setPointerCapture`（不需要
- * 跨边界追踪）；每个按钮自己处理自己的 pointerdown / up / cancel /
- * leave。`pressed` 集合在任意按钮的 pointerdown 时加上、在 up /
- * cancel / leave 时删去；`read()` 委托给 `dpadDirection`。
+ * 跨边界追踪）；每个按钮自己处理自己的 pointerdown / up / cancel。
+ * `pressed` 集合在任意按钮的 pointerdown 时加上、在 up / cancel 时
+ * 删去；`read()` 委托给 `dpadDirection`。
  *
  * 与 `createJoystickInput` 相比：d-pad 没有轴 / 死区 / 滞后 / 拖动
  * 跟踪，逻辑上只是一个 `Set<Direction>` 的增删。
@@ -73,7 +73,6 @@ export function createDpadInput(el: HTMLElement): InputSource {
   el.addEventListener('pointerdown', onDown)
   el.addEventListener('pointerup', onUp)
   el.addEventListener('pointercancel', onCancel)
-  el.addEventListener('pointerleave', onCancel)
 
   let destroyed = false
 
@@ -88,7 +87,6 @@ export function createDpadInput(el: HTMLElement): InputSource {
       el.removeEventListener('pointerdown', onDown)
       el.removeEventListener('pointerup', onUp)
       el.removeEventListener('pointercancel', onCancel)
-      el.removeEventListener('pointerleave', onCancel)
       pressed.clear()
     },
   }
