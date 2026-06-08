@@ -11,8 +11,8 @@
   bottom: max(16px, env(safe-area-inset-bottom, 16px));
   width: 120px;
   height: 120px;
-  background: var(--joystick-base, rgba(255, 255, 255, 0.08));
-  border: 1px solid var(--joystick-border, rgba(255, 255, 255, 0.15));
+  background: var(--move-pad-base, rgba(255, 255, 255, 0.08));
+  border: 1px solid var(--move-pad-border, rgba(255, 255, 255, 0.15));
   border-radius: 50%;
   touch-action: none; /* 让 pointer 事件原样穿透 */
   user-select: none;
@@ -39,8 +39,8 @@
   height: 48px;
   margin: -24px 0 0 -24px;
   border-radius: 50%;
-  background: var(--joystick-knob, rgba(255, 255, 255, 0.35));
-  border: 1px solid var(--joystick-knob-border, rgba(255, 255, 255, 0.5));
+  background: var(--move-pad-knob, rgba(255, 255, 255, 0.35));
+  border: 1px solid var(--move-pad-knob-border, rgba(255, 255, 255, 0.5));
   pointer-events: none; /* 触摸面由底座持有 */
   will-change: transform;
 }
@@ -63,8 +63,8 @@
 
 .move-pad-key {
   appearance: none;
-  background: var(--joystick-knob, rgba(255, 255, 255, 0.15));
-  border: 1px solid var(--joystick-knob-border, rgba(255, 255, 255, 0.3));
+  background: var(--move-pad-knob, rgba(255, 255, 255, 0.15));
+  border: 1px solid var(--move-pad-knob-border, rgba(255, 255, 255, 0.3));
   border-radius: 8px;
   color: var(--text-h, #fff);
   font-size: 22px;
@@ -78,7 +78,7 @@
 }
 
 .move-pad-key:active {
-  background: var(--joystick-knob-border, rgba(255, 255, 255, 0.55));
+  background: var(--move-pad-knob-border, rgba(255, 255, 255, 0.55));
   transform: scale(0.95);
 }
 
@@ -91,21 +91,21 @@
 /* ---------- 主题覆写（沿用 Joystick 原样式） ---------- */
 
 :root[data-theme='light'] .move-pad {
-  background: var(--joystick-base, rgba(0, 0, 0, 0.06));
-  border-color: var(--joystick-border, rgba(0, 0, 0, 0.15));
+  background: var(--move-pad-base, rgba(0, 0, 0, 0.06));
+  border-color: var(--move-pad-border, rgba(0, 0, 0, 0.15));
 }
 
 :root[data-theme='light'] .move-pad-knob {
-  background: var(--joystick-knob, rgba(0, 0, 0, 0.25));
-  border-color: var(--joystick-knob-border, rgba(0, 0, 0, 0.35));
+  background: var(--move-pad-knob, rgba(0, 0, 0, 0.25));
+  border-color: var(--move-pad-knob-border, rgba(0, 0, 0, 0.35));
 }
 
 :root[data-theme='light'] .move-pad-key {
-  background: var(--joystick-knob, rgba(0, 0, 0, 0.1));
-  border-color: var(--joystick-knob-border, rgba(0, 0, 0, 0.25));
+  background: var(--move-pad-knob, rgba(0, 0, 0, 0.1));
+  border-color: var(--move-pad-knob-border, rgba(0, 0, 0, 0.25));
   color: var(--text-h, #000);
 }
 
 :root[data-theme='light'] .move-pad-key:active {
-  background: var(--joystick-knob-border, rgba(0, 0, 0, 0.4));
+  background: var(--move-pad-knob-border, rgba(0, 0, 0, 0.4));
 }
