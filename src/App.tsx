@@ -6,7 +6,6 @@ import { startGameLoop, type GameLoop } from './render/gameLoop'
 import { getGame, useGameStore } from './app/store/gameStore'
 import { aggregateInput } from './input/aggregateInput'
 import { MovePad, type MovePadHandle } from './render/MovePad'
-import { DebugOverlay } from './render/DebugOverlay'
 import { GRID_SIZES, useSettings } from './app/store/settingsStore'
 import { readTheme, type Theme } from './render/theme'
 import { Hud } from './render/Hud'
@@ -197,7 +196,6 @@ function App() {
         onRecenter={viewport.recenter}
         viewportMode={viewportMode}
       />
-      {import.meta.env.DEV && <DebugOverlay canvasRef={canvasRef} />}
       {status === 'won' && (
         <div className="win-banner" role="status" aria-live="polite">
           <strong>胜利！</strong>
