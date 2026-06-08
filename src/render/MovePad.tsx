@@ -77,9 +77,14 @@ export const MovePad = forwardRef<MovePadHandle, MovePadProps>(function MovePad(
   }, [mode])
 
   return (
-    <div className="move-pad" ref={baseRef} aria-label="移动控件">
+    <div
+      className="move-pad"
+      ref={baseRef}
+      role="application"
+      aria-label={mode === 'joystick' ? '虚拟摇杆,用手指拖动控制方向' : '方向键,分别控制上下左右'}
+    >
       {mode === 'joystick' ? (
-        <div className="move-pad-knob" ref={knobRef} />
+        <div className="move-pad-knob" ref={knobRef} aria-hidden="true" />
       ) : (
         <>
           <button className="move-pad-key move-pad-key--n" data-dir="N" type="button" aria-label="上">↑</button>

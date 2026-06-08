@@ -56,6 +56,15 @@ describe('MovePad (摇杆模式)', () => {
     unmount()
     expect(spy).toHaveBeenCalled()
   })
+
+  it('容器 role=application + 摇杆模式 aria-label,knob aria-hidden', () => {
+    const { container } = render(<MovePad mode="joystick" />)
+    const root = container.querySelector<HTMLDivElement>('.move-pad')!
+    expect(root.getAttribute('role')).toBe('application')
+    expect(root.getAttribute('aria-label')).toBe('虚拟摇杆,用手指拖动控制方向')
+    const knob = container.querySelector<HTMLDivElement>('.move-pad-knob')!
+    expect(knob.getAttribute('aria-hidden')).toBe('true')
+  })
 })
 
 describe('MovePad (4 键模式)', () => {
@@ -103,6 +112,17 @@ describe('MovePad (4 键模式)', () => {
     const spy = vi.spyOn(input!, 'destroy')
     unmount()
     expect(spy).toHaveBeenCalled()
+  })
+
+  it('容器 role=application + 4 键模式 aria-label;4 个 button 各自有方向 aria-label', () => {
+    const { container } = render(<MovePad mode="keys" />)
+    const root = container.querySelector<HTMLDivElement>('.move-pad')!
+    expect(root.getAttribute('role')).toBe('application')
+    expect(root.getAttribute('aria-label')).toBe('方向键,分别控制上下左右')
+    const buttons = container.querySelectorAll<HTMLButtonElement>('.move-pad-key')
+    expect(buttons.length).toBe(4)
+    const labels = Array.from(buttons).map((b) => b.getAttribute('aria-label'))
+    expect(labels).toEqual(['上', '右', '下', '左'])
   })
 })
 
