@@ -25,6 +25,9 @@
   color: var(--text);
   font-size: 14px;
   pointer-events: auto;
+  /* 防止 select / 按钮里的中文标签被意外断行。
+   * 浏览器原生 <option> 仍按系统样式渲染,这里只影响折叠态。 */
+  white-space: nowrap;
 }
 
 .hud-group {
