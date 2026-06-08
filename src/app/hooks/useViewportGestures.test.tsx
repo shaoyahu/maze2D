@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, render } from '@testing-library/react'
-import { useEffect, type ReactElement } from 'react'
+import { useEffect, useState, type ReactElement } from 'react'
 import { useViewportGestures, type ViewportGestures } from './useViewportGestures'
 import { useGameStore } from '../store/gameStore'
 import { spawnPlayer } from '@game/movement'
@@ -302,3 +302,82 @@ describe('useViewportGestures (skeleton)', () => {
 function makeVp(enabled: boolean) {
   return makeHarness(enabled)
 }
+
+describe('useViewportGestures: 返回引用在 re-render 之间保持稳定', () => {
+  // 回归锁死:bug 修复前,`useViewportGestures` 的 return { ... } 是
+  // 新对象字面量,App 任何 store 变化(如 moves + 1)触发 re-render
+  // 都会让返回值引用变化,导致 App.tsx:94-96 的 effect
+  // `[maze, viewport]` 误判依赖变化,反复调用 recenter() 把
+  // zoomRef.current 重置成 1。
+  beforeEach(() => {
+    document.body.innerHTML = ''
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vi.restoreAllMocks()
+  })
+
+  it('同一个组件多次 re-render,hook 返回的对象引用保持不变', () => {
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+
+    const recorded: ViewportGestures[] = []
+    let bump: (() => void) | null = null
+
+    function Harness(): ReactElement {
+      const [tick, setTick] = useState(0)
+      void tick
+      bump = () => setTick((t) => t + 1)
+      const vp = useViewportGestures({ enabled: true })
+      recorded.push(vp)
+      return <canvas ref={(el) => { if (el) vp.canvasRef.current = el }} />
+    }
+    render(<Harness />, { container: host })
+
+    expect(recorded.length).toBe(1)
+    const first = recorded[0]
+
+    // 触发 3 次 re-render(模拟外部 store 变化传导)。
+    act(() => { bump!() })
+    act(() => { bump!() })
+    act(() => { bump!() })
+
+    expect(recorded.length).toBe(4)
+    for (let i = 1; i < recorded.length; i++) {
+      expect(recorded[i]).toBe(first)
+    }
+  })
+
+  it('recenter / resetPan / setZoom 三个回调引用也在 re-render 之间稳定', () => {
+    // 这条独立于上一条:即便对象引用稳定(用 useMemo 修好后),
+    // 内部回调也应保持稳定 —— useCallback 已经做到这一点,
+    // 此处锁死防止未来重构退化成"每次都 new 一个回调"。
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+
+    let bump: (() => void) | null = null
+    const callbacks: Array<Pick<ViewportGestures, 'recenter' | 'resetPan' | 'setZoom'>> = []
+
+    function Harness(): ReactElement {
+      const [tick, setTick] = useState(0)
+      void tick
+      bump = () => setTick((t) => t + 1)
+      const vp = useViewportGestures({ enabled: true })
+      callbacks.push({ recenter: vp.recenter, resetPan: vp.resetPan, setZoom: vp.setZoom })
+      return <canvas ref={(el) => { if (el) vp.canvasRef.current = el }} />
+    }
+    render(<Harness />, { container: host })
+
+    const first = callbacks[0]!
+
+    act(() => { bump!() })
+    act(() => { bump!() })
+
+    expect(callbacks.length).toBe(3)
+    for (const c of callbacks) {
+      expect(c.recenter).toBe(first.recenter)
+      expect(c.resetPan).toBe(first.resetPan)
+      expect(c.setZoom).toBe(first.setZoom)
+    }
+  })
+})

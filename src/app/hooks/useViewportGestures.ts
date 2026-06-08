@@ -13,7 +13,7 @@
  * (0,0) / 1,任何 setZoom / recenter / resetPan 调用都无副作用,
  * 也不挂任何事件。
  */
-import { useCallback, useEffect, useRef, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, type RefObject } from 'react'
 import { MIN_ZOOM, MAX_ZOOM, clampZoom, zoomAroundPoint } from '../../render/viewport'
 
 export interface ViewportGestures {
@@ -203,5 +203,8 @@ export function useViewportGestures(opts: { enabled: boolean }): ViewportGesture
     }
   }, [opts.enabled])
 
-  return { canvasRef, panRef, zoomRef, setZoom, recenter, resetPan }
+  return useMemo(
+    () => ({ canvasRef, panRef, zoomRef, setZoom, recenter, resetPan }),
+    [canvasRef, panRef, zoomRef, setZoom, recenter, resetPan],
+  )
 }
