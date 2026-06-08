@@ -19,7 +19,7 @@ function mountDpad() {
 
 function firePointer(
   target: EventTarget,
-  type: 'pointerdown' | 'pointerup' | 'pointercancel' | 'pointerleave',
+  type: 'pointerdown' | 'pointerup' | 'pointercancel',
 ) {
   // jsdom 没有 PointerEvent；用 MouseEvent + defineProperty 挂上 pointerId
   // （项目里 useViewportGestures.test.tsx 也是这么做的）。
